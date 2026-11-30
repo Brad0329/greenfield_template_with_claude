@@ -50,7 +50,7 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (실패한 접�
 .claude/agents/*.md              ← 선택적 에이전트 5종 (검증 3 + 조사 1 + 문서 대조 1)
 .claude/skills/approval-audit/   ← /approval-audit — Phase 종료 시 승인 대기 원인 점검 (파이썬 3.10+)
 .claude/skills/debt-audit/       ← /debt-audit — Phase 3~5개마다 부채 점검(반복 실수·중복 로직·복수 원본). 목록만, 결정은 사용자
-.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) (settings.json에 등록)
+.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정·원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) (settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
 .claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
@@ -124,7 +124,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 | **CLAUDE.md** | 매 작업마다 지켜야 할 규칙·정책·함정 목록. 짧게, 링크 위주. **상한 규칙 100개**(`scripts/count_claude_rules.py`) — 넘으면 이관(본문 'CLAUDE.md 비대화 방지') |
 | **docs/REQUIREMENTS.md** | 기능 요구사항 + 수용 기준의 단일 원본. 기능 번호와 상태는 '기능 목차' 표 한 곳에만 |
 | **docs/SCHEMA.md** | 스키마 변경 **결정**과 이유, 승인 게이트 (현재 상태는 코드가 정답) |
-| **work_log/plan.md** | 전체 계획·Phase 체크리스트(현재 Phase의 단일 원본)·**보류 항목**·**인계**(실패한 접근·버린 대안 — 있을 때만, 그때 바로). 검증 결과는 커밋 메시지에 |
+| **work_log/plan.md** | 전체 계획·Phase 체크리스트(현재 Phase의 단일 원본)·**보류 항목**·무인 모드의 **결정 대기·기각된 가정·실행 기록**·**인계**(실패한 접근·버린 대안 — 있을 때만, 그때 바로). 검증 결과는 커밋 메시지에 |
 | **docs/playbooks/*.md** | 증상→원인→해결 상세. 사고 한 번 = 파일 하나 |
 | **개인 메모리** | 접속정보, 개인 노하우 — **git에 안 들어가는 것** |
 
@@ -157,6 +157,14 @@ plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md) → 구현
 ```
 
 **가장 위험한 것을 먼저 한다.** 쉬운 것부터 하면 나중에 못 하는 걸 발견한다.
+
+## 무인으로 돌리려면
+
+"무인으로 진행해"라고 명시하면 CLAUDE.md '무인 모드'가 걸린다. 작업은 `unattended` 브랜치에만 쌓인다. 사용자가 하는 일은 넷:
+plan.md '결정 대기'에 답하기 · 마음에 안 드는 가정(`A-NNN`)을 '기각된 가정'에 적기 · 나머지 가정을 승인해 수용 기준으로
+옮기기 · **squash·rebase 없이** 병합하기. 답과 기각은 `unattended` 브랜치나 기본 브랜치의 plan.md에 적고 **커밋한다**(트리가 깨끗하지 않으면
+무인이 시작하지 않는다). 세션 시작 알림은 지금 체크아웃된 브랜치의 plan.md만 본다 — 병합 전 기본 브랜치에서는 안 보인다. 기각은 다음 무인 실행이 첫 작업으로 되돌린다. **실제 무인 실행으로는 아직 검증하지 않았고 상한 수치도 시작값이다.**
+클라우드 세션은 `claude/…` 브랜치를 쓰므로 `unattended`로 옮겨 갈 수 있는지 미확인 — 로컬 기준으로 쓴다.
 
 ## 모델이 바뀌면 — 지침 재점검
 

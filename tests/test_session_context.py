@@ -90,6 +90,44 @@ def test_실테스트_대기는_건수와_함께_플레이스홀더를_빼고_�
     assert "이 줄은 실테스트 대기가 아니다" not in text
 
 
+UNATTENDED = """
+## 결정 대기 — 무인 실행이 멈춘 갈래
+
+> 설명 줄은 세지 않는다.
+
+- F-003 내보내기 형식: CSV / JSON — 추천 CSV
+- <F-00N 플레이스홀더>
+
+## 기각된 가정
+
+- A-002: 정렬은 이름순이 아니라 최신순
+- A-005: 빈 값은 숨긴다
+- <A-00N 플레이스홀더>
+"""
+
+
+def test_결정_대기와_기각된_가정은_건수와_함께_알린다(tmp_path):
+    text = build_context(_project(tmp_path, plan=PLAN + UNATTENDED))
+    assert "결정 대기 1건" in text
+    assert "기각된 가정 2건" in text
+    assert "사용자 실테스트 대기 2건" in text    # 이름이 비슷한 절끼리 섞이지 않는다
+    assert "플레이스홀더" not in text
+
+
+def test_결정_대기와_기각이_비었으면_아무_말_하지_않는다(tmp_path):
+    text = build_context(_project(tmp_path))
+    assert "결정 대기" not in text
+    assert "기각된 가정" not in text
+
+
+def test_출고_plan_md에_훅이_찾는_절이_실제로_있다():
+    # 절 이름이 어긋나면 훅은 빈 절로 읽고 조용히 넘어간다 — 이름을 실물과 대조한다.
+    headings = [l for l in (ROOT / "work_log" / "plan.md").read_text(encoding="utf-8").splitlines()
+                if l.startswith("## ")]
+    for title in ("Phase 체크리스트", "인계", "사용자 실테스트 대기", "결정 대기", "기각된 가정"):
+        assert sum(title in h for h in headings) == 1, title
+
+
 def test_미초기화_템플릿이면_초기화가_먼저라고만_한다(tmp_path):
     root = _project(tmp_path, claude_md="<!-- ★★★ 템플릿 초기화 모드 ★★★ -->\n")
     text = build_context(root)
