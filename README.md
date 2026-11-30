@@ -50,7 +50,7 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (실패한 접�
 .claude/agents/*.md              ← 선택적 에이전트 5종 (검증 3 + 조사 1 + 문서 대조 1)
 .claude/skills/approval-audit/   ← /approval-audit — Phase 종료 시 승인 대기 원인 점검 (파이썬 3.10+)
 .claude/skills/debt-audit/       ← /debt-audit — Phase 3~5개마다 부채 점검(반복 실수·중복 로직·복수 원본). 목록만, 결정은 사용자
-.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정·원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) (settings.json에 등록)
+.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) (settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
 .claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
@@ -152,7 +152,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 ```
 plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md) → 구현
 → 전체 테스트 통과 → 수용 기준 대조 → (가능하면 /code-review)
-→ 승인 대기 (가정 A-NNN) 줄 0건 확인 → plan.md 체크 [x] (+ 실패한 접근·버린 대안이 있으면 plan.md '인계' 절) → 커밋·push
+→ (가정 A-NNN) 줄 0건 확인(승인 대기·기각 처리 전 모두) → plan.md 체크 [x] (+ 실패한 접근·버린 대안이 있으면 plan.md '인계' 절) → 커밋·push
 → "새 Phase는 새 세션을 열어 진행하기를 권고합니다" 하고 멈춤 → 새 세션에서 다음 Phase
 ```
 
@@ -163,8 +163,8 @@ plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md) → 구현
 "무인으로 진행해"라고 명시하면 CLAUDE.md '무인 모드'가 걸린다. 작업은 `unattended` 브랜치에만 쌓인다. 사용자가 하는 일은 넷:
 plan.md '결정 대기'에 답하기 · 마음에 안 드는 가정(`A-NNN`)을 '기각된 가정'에 적기 · 나머지 가정을 승인해 수용 기준으로
 옮기기 · **squash·rebase 없이** 병합하기. 답과 기각은 `unattended` 브랜치나 기본 브랜치의 plan.md에 적고 **커밋한다**(트리가 깨끗하지 않으면
-무인이 시작하지 않는다). 세션 시작 알림은 지금 체크아웃된 브랜치의 plan.md만 본다 — 병합 전 기본 브랜치에서는 안 보인다. 승인 대기 `(가정 A-NNN)` 줄이 REQUIREMENTS에 남은 Phase는 완료로 치지 않는다.
-시작 전에 `노하우_승인_대기_최소화.md` §5의 무인용 git 줄이 `settings.local.json`에 있어야 한다(없으면 승인 창에서 멈출 수 있다). 기각은 다음 무인 실행이 첫 작업으로 되돌린다. **실제 무인 실행으로는 아직 검증하지 않았고 상한 수치도 시작값이다.**
+무인이 시작하지 않는다). 세션 시작 알림은 지금 체크아웃된 브랜치의 plan.md·docs/만 본다 — 병합 전 기본 브랜치에서는 안 보인다. `(가정 A-NNN)` 줄이 REQUIREMENTS에 남은 기능·Phase는 완료로 치지 않는다.
+시작 전에 `노하우_승인_대기_최소화.md` §5의 무인용 git 줄이 `settings.local.json`에 있어야 한다(없으면 승인 창에서 멈출 수 있다). 기각은 다음 무인 실행이 첫 작업으로 되돌린다 — 기다리지 않으려면 유인 세션에서 처리하라고 하면 된다(역시 `unattended`에서 되돌리므로 그 뒤 병합해야 반영된다). **실제 무인 실행으로는 아직 검증하지 않았고 상한 수치도 시작값이다.**
 클라우드 세션은 `claude/…` 브랜치를 쓰므로 `unattended`로 옮겨 갈 수 있는지 미확인 — 로컬 기준으로 쓴다.
 
 ## 모델이 바뀌면 — 지침 재점검

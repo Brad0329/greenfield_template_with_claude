@@ -1,4 +1,4 @@
-r"""세션이 시작될 때 plan.md의 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정을 컨텍스트에 주입한다 (SessionStart 훅).
+r"""세션이 시작될 때 plan.md의 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정과 docs/의 승인 대기 가정을 컨텍스트에 주입한다 (SessionStart 훅).
 
 **왜 훅인가**: "세션을 시작하면 plan.md를 읽는다"는 기억에 의존하는 규칙이고, 어겨도 아무 증상이
 없다(구버전 이해로 그냥 구현한다). 주입은 기계적으로 할 수 있으므로 구조로 옮겼다.
@@ -11,6 +11,7 @@ r"""세션이 시작될 때 plan.md의 현재 Phase·인계 건수·실테스트
     6개 중 3개가 한 번도 안 읽혔다). plan.md는 매 세션 읽히므로 인계를 거기 둔다.
   - '사용자 실테스트 대기' 절의 항목(플레이스홀더 `<...>` 제외)
   - '결정 대기'·'기각된 가정' 절의 건수(무인 모드) — 절 이름이 plan.md와 어긋나면 조용히 0건이 되므로 테스트가 대조한다
+  - docs/ 아래 `(가정 A-번호)`의 번호와 건수(승인 대기) — 지금 체크아웃된 브랜치의 파일만 본다
   - 원격이 있는데 어느 원격에도 안 올라간 커밋이 있으면 그 개수(PC 고장·분실 시 사라지는 몫).
     **원격이 없으면 아무 말도 하지 않는다** — 원격을 안 두는 것은 초기화 때 사용자가 고른 것이라
     매 세션 되물으면 잔소리가 된다. fetch는 하지 않는다(네트워크 없이 로컬 추적 정보만 본다).
@@ -37,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 INIT_MARKER = "템플릿 초기화 모드"
 PHASE_LINE = re.compile(r"^- \[( |x|X)\] (Phase [^\s:]+)(.*)$")
+ASSUMPTION_ID = re.compile(r"A-\d+")
+ASSUMPTION_LINE = re.compile(r"\(가정 (A-\d+)\)")
 HEADING = re.compile(r"^## +(.*)$")
 
 
@@ -60,6 +63,19 @@ def _items(lines: list[str], title_part: str) -> list[str]:
     """그 절의 글머리 항목. 안 채운 플레이스홀더(`- <...>`)는 뺀다."""
     return [l for l in _section(lines, title_part)
             if l.lstrip().startswith("-") and not l.lstrip().startswith("- <")]
+
+
+def _pending_assumptions(root: Path, rejected: list[str]) -> list[str]:
+    """docs/ 아래 `(가정 A-번호)` 줄의 번호(중복 제거). 플레이스홀더와 이미 기각된 번호는 뺀다."""
+    # 기각 항목의 첫 번호가 그 항목의 번호다 — 이유 문장에 언급된 다른 번호까지 빼지 않는다.
+    skip = {m.group(0) for m in (ASSUMPTION_ID.search(l) for l in rejected) if m}
+    found: set[str] = set()
+    # 요구사항은 도메인별로 나뉠 수 있어 폴더째 본다. 글자가 깨진 문서 하나로 주입 전체를 잃지 않게 replace.
+    for path in (root / "docs").rglob("*.md"):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.lstrip().startswith("- <"):
+                found.update(ASSUMPTION_LINE.findall(line))
+    return sorted(found - skip)
 
 
 def _git(root: Path, *args: str) -> str | None:
@@ -132,7 +148,12 @@ def build_context(root: Path) -> str:
     rejected = _items(lines, "기각된 가정")
     if rejected:
         out.append(f"★ 기각된 가정 {len(rejected)}건 — 무인 실행이면 첫 작업으로 되돌린다"
-                   "(CLAUDE.md '무인 모드'). 무인이 아니면 사용자에게 알릴 것.")
+                   "(CLAUDE.md '무인 모드'). 무인이 아니면 지금 처리할지 사용자에게 물을 것.")
+
+    assumed = _pending_assumptions(root, rejected)
+    if assumed:
+        out.append(f"★ 승인 대기 가정 {len(assumed)}건({' · '.join(assumed)}) — 남아 있는 기능·Phase는 완료가 아니다. "
+                   "무인이 아니면 승인·기각을 사용자에게 물을 것.")
 
     out += tail
     return "\n".join(out)
@@ -143,7 +164,7 @@ def main() -> int:
         text = build_context(ROOT)
     except Exception as e:
         # 주입 실패로 세션을 막지 않는다. 조용히 넘기지 않고 이유를 남긴다.
-        print(f"session_context: plan.md 요약을 만들지 못했다 ({e})", file=sys.stderr)
+        print(f"session_context: plan.md·docs 요약을 만들지 못했다 ({e})", file=sys.stderr)
         return 0
     add_context("SessionStart", text)
     return 0

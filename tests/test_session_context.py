@@ -120,6 +120,55 @@ def test_결정_대기와_기각이_비었으면_아무_말_하지_않는다(tmp
     assert "기각된 가정" not in text
 
 
+REQUIREMENTS = """# 요구사항
+
+### F-001: 목록
+- **가정** (무인 모드에서만):
+  - (가정 A-003) 정렬은 최신순
+  - (가정 A-005) 빈 값은 숨긴다
+  - <(가정 A-001) 플레이스홀더>
+
+### F-002: 검색
+- 설명에서 (가정 A-003)을 다시 언급해도 한 건이다
+"""
+
+
+def _with_docs(tmp_path: Path, plan: str = PLAN, **docs: str) -> Path:
+    root = _project(tmp_path, plan=plan)
+    (root / "docs").mkdir()
+    for name, text in docs.items():
+        (root / "docs" / f"{name}.md").write_text(text, encoding="utf-8")
+    return root
+
+
+def test_승인_대기_가정은_번호로_한_번씩_센다(tmp_path):
+    text = build_context(_with_docs(tmp_path, REQUIREMENTS=REQUIREMENTS))
+    assert "승인 대기 가정 2건(A-003 · A-005)" in text
+
+
+def test_분할한_요구사항_파일의_가정도_센다(tmp_path):
+    text = build_context(_with_docs(
+        tmp_path, REQUIREMENTS="# 목차\n", 주문="- **가정**: (가정 A-010) 묶음 배송 없음\n"))
+    assert "승인 대기 가정 1건(A-010)" in text
+
+
+def test_기각된_가정은_승인_대기로_세지_않는다(tmp_path):
+    # UNATTENDED가 A-005를 기각했다 — 줄은 되돌릴 때까지 남아 있지만 답은 이미 받았다.
+    text = build_context(_with_docs(tmp_path, plan=PLAN + UNATTENDED, REQUIREMENTS=REQUIREMENTS))
+    assert "승인 대기 가정 1건(A-003)" in text
+
+
+def test_승인_대기_가정이_없으면_아무_말_하지_않는다(tmp_path):
+    assert "승인 대기 가정" not in build_context(
+        _with_docs(tmp_path, REQUIREMENTS="  - <(가정 A-001) 플레이스홀더>\n"))
+
+
+def test_UTF8이_아닌_문서가_있어도_주입이_죽지_않는다(tmp_path):
+    root = _with_docs(tmp_path, REQUIREMENTS=REQUIREMENTS)
+    (root / "docs" / "옛문서.md").write_bytes("한글".encode("cp949"))
+    assert "승인 대기 가정 2건" in build_context(root)
+
+
 def test_출고_plan_md에_훅이_찾는_절이_실제로_있다():
     # 절 이름이 어긋나면 훅은 빈 절로 읽고 조용히 넘어간다 — 이름을 실물과 대조한다.
     headings = [l for l in (ROOT / "work_log" / "plan.md").read_text(encoding="utf-8").splitlines()
