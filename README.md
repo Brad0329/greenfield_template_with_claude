@@ -150,7 +150,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 ## Phase 사이클
 
 ```
-plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md) → 구현
+plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md, 기준마다 확인 방법까지) → 구현
 → 전체 테스트 통과 → 수용 기준 대조 → (가능하면 /code-review)
 → (가정 A-NNN) 줄 0건 확인(승인 대기·기각 처리 전 모두) → plan.md 체크 [x] (+ 실패한 접근·버린 대안이 있으면 plan.md '인계' 절) → 커밋·push
 → "새 Phase는 새 세션을 열어 진행하기를 권고합니다" 하고 멈춤 → 새 세션에서 다음 Phase
