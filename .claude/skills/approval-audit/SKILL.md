@@ -99,7 +99,7 @@ python scripts/measure_approvals.py
 
 ### 5. 검증 — 스크립트를 고쳤다면
 
-`python -m pytest tests/test_measure_approvals.py`
+`python -m pytest tests/` (훅과 다른 측정기가 이 스크립트를 import한다)
 
 이 분석기는 **죽지 않고 그럴듯하게 틀리는** 종류의 코드다(실제로 두 번 그랬다:
 따옴표 안 파이프를 세어 건수가 부풀려짐 / `cd` 패턴 하나를 명령·조각에 같이 써서 "0건"이라는
