@@ -9,7 +9,7 @@
 모델의 실측이고 이후 모델에서는 재지 않았다.
 종전 "약 15KB" 상한은 한글 3바이트 문자에서 개수를 반영하지 못하는 대리 지표였다.
 
-## 세는 규칙 (CLAUDE.md '비대화 방지' 절과 같아야 한다)
+## 세는 규칙 (CLAUDE.md '비대화 방지' 절의 한 줄 요약과 같아야 한다)
 
 - 글머리(`- `)·번호(`1. `)·표의 데이터 행 하나 = 규칙 하나. 표 머리행·구분행은 제외.
 - `<...>` 플레이스홀더가 든 줄은 제외 — 아직 규칙이 아니라 빈칸이다.
@@ -25,9 +25,16 @@
 개수와 함께 **만료 표시(`EXPIRY_MARKER`)가 붙은 줄을 출력한다** — 한 번 통과하면 끝나는 게이트는
 조건이 채워졌을 때 지워야 하는데, 지울 시점을 기억하는 사람이 없다. Phase 종료 점검에 묻어간다.
 
+## 넣고 빼는 원칙은 `--guide`가 출력한다 (2026-12-02)
+
+종전에는 CLAUDE.md '비대화 방지' 절에 규칙 5개로 실려 매 세션 컨텍스트를 먹었다. 규칙을 넣거나 이관할 때만
+필요한 내용이라 여기로 옮기고, CLAUDE.md에는 "넣거나 이관할 때 `--guide`대로"라는 한 줄만 남겼다.
+상한을 넘으면 `--guide` 없이도 출력한다.
+
 사용법:
   python scripts/count_claude_rules.py            # 저장소의 CLAUDE.md, 상한 100
   python scripts/count_claude_rules.py --cap 80   # 다른 상한
+  python scripts/count_claude_rules.py --guide    # 규칙을 넣고 빼는 원칙까지
   python scripts/count_claude_rules.py <경로>      # 다른 파일
 
 넘으면 exit 1. `tests/test_count_claude_rules.py`가 실제 CLAUDE.md로 이 검사를 돌린다 —
@@ -48,6 +55,23 @@ DOC_LINE_TARGET = 200
 INIT_END_MARKER = "초기화 블록 끝"
 # 한 번 통과하면 끝나는 게이트에 붙는 표시 — 조건이 채워지면 그 문장을 지운다(CLAUDE.md '비대화 방지')
 EXPIRY_MARKER = "⏳만료:"
+
+GUIDE = """\
+규칙을 넣고 빼는 원칙 (CLAUDE.md '비대화 방지'에서 옮김):
+- 왜 개수인가: CLAUDE.md는 매 세션 통째로 실리고 모델은 문자 그대로 따른다 — 해가 되는 것은 분량이 아니라
+  낡았거나 어긋난 규칙이다. 상한은 쌓이는 것을 막는 브레이크다.
+- 남기는 것은 "매 작업마다 적용되는 규칙 + 다음 세션이 첫 10분에 알아야 할 것"뿐이다.
+  모델이 지시 없이도 하는 것(일반 원칙)은 넣지 않는다 — 작성자만 아는 결정·환경 사실·실측·세션 간 기록만.
+- 넘으면 이관: ① 구조(훅·테스트)로 강제된 항목은 한 줄+링크로 ② 정정의 역사·실험 전말은 별도 플레이북으로
+  (본문엔 현재 결론만) ③ 기능 상세는 REQUIREMENTS로, 진행 서사는 plan.md로 ④ 특정 말·상황에서만 필요한
+  절은 스킬로(예: 무인 모드 → 스킬 unattended, 읽게 하는 것은 훅).
+- 절 순서: ① 어기면 되돌리기 비싸고 구조로 강제되지 않는 것 ② 매 작업마다 적용되는 것 ③ 참조용 ④ 특정 시점에
+  찾아 읽는 것은 끝. 훅이 이미 막는 규칙에 앞자리를 주지 않는다.
+- 규칙은 처음에 전부 싣고 빼기만 한다 — 한 번 통과하면 끝나는 게이트에는 ⏳만료 표시를 붙여 조건이 채워지면
+  지운다("이 단계가 되면 넣는다"는 기억에 의존해 조용히 빠진다).
+- 덧붙일 때 나갈 것을 함께 정한다 — 넣기만 하는 커밋이 반복되면 그것이 신호다.
+- 적어 둔 교훈은 저절로 다음 코드에 옮겨지지 않는다 — 가능하면 컴파일러·테스트·훅으로 강제하고,
+  문서는 구조로 강제할 수 없는 것에 쓴다. 수동 등록부에는 대조 테스트를 같은 커밋에."""
 
 BULLET = re.compile(r"^\s*(- |\d+\. )")
 TABLE_ROW = re.compile(r"^\s*\|")
@@ -124,6 +148,7 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("path", nargs="?", default=str(ROOT / "CLAUDE.md"))
     ap.add_argument("--cap", type=int, default=DEFAULT_CAP)
+    ap.add_argument("--guide", action="store_true", help="규칙을 넣고 빼는 원칙까지 출력")
     args = ap.parse_args()
 
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -150,10 +175,9 @@ def main() -> int:
         print(f"  만료 표시 {len(expiring)}개 — 조건이 채워졌으면 그 문장을 지운다:")
         for line in expiring:
             print(f"    {line}")
-    if n > args.cap:
-        print("  이관 절차: CLAUDE.md 'CLAUDE.md 비대화 방지' ①②③")
-        return 1
-    return 0
+    if args.guide or n > args.cap:
+        print(GUIDE)
+    return 1 if n > args.cap else 0
 
 
 if __name__ == "__main__":

@@ -58,6 +58,22 @@ def test_가장_긴_규칙은_이어지는_줄까지_합쳐_잰다():
     assert got[0][0] == len("- 길다") + len("이어지는 줄 하나") + len("이어지는 줄 둘")
 
 
+def test_상한을_넘으면_넣고_빼는_원칙을_출력한다():
+    """CLAUDE.md에서 원칙을 옮겨 왔다 — 넘었을 때 안 보이면 이관 절차가 어디에도 없다."""
+    import os
+    import subprocess
+    script = ROOT / "scripts" / "count_claude_rules.py"
+    env = dict(os.environ, PYTHONIOENCODING="cp949")
+    over = subprocess.run([sys.executable, str(script), "--cap", "1"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    assert over.returncode == 1
+    assert "넘으면 이관" in over.stdout
+    within = subprocess.run([sys.executable, str(script)],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    assert within.returncode == 0
+    assert "넘으면 이관" not in within.stdout   # 평소에는 개수만 — --guide를 줄 때만
+
+
 def test_실제_CLAUDE_md가_상한_이내다():
     """★ 여기가 게이트다. 빨간불이면 규칙을 더 넣지 말고 이관한다."""
     n = len(rule_lines((ROOT / "CLAUDE.md").read_text(encoding="utf-8")))
