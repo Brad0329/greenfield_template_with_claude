@@ -107,9 +107,8 @@ def main() -> int:
     ap.add_argument("--grep", help="명령에 이 문자열이 든 호출만 본다")
     ap.add_argument("--slow", type=float, default=8.0, help="이 초를 넘으면 표시 (기본 8)")
     ap.add_argument("--top", type=int, default=25, help="느린 순으로 몇 줄까지 (기본 25)")
+    utf8_stdout()  # parse_args 앞 — --help 출력도 cp949 콘솔에서 죽지 않게
     args = ap.parse_args()
-
-    utf8_stdout()
 
     paths = find_sessions(args.session, args.sessions)
     print_sessions(paths)

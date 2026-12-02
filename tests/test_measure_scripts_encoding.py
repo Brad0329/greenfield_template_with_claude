@@ -40,13 +40,24 @@ def _session(tmp_path: Path) -> Path:
     return d
 
 
-def _run(script: str, tmp_path: Path) -> subprocess.CompletedProcess:
+def _run(script: str, tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "cp949"      # 하네스·Bash 도구의 콘솔 조건 재현
     env.pop("PYTHONUTF8", None)
     env["CLAUDE_TRANSCRIPT_DIR"] = str(_session(tmp_path))
-    return subprocess.run([sys.executable, str(SCRIPTS / script)],
+    return subprocess.run([sys.executable, str(SCRIPTS / script), *args],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+
+
+@pytest.mark.parametrize("script", ["measure_wait.py", "measure_approvals.py", "count_claude_rules.py"])
+def test_cp949_콘솔에서_help도_죽지_않는다(script, tmp_path):
+    """shorts_parcer 2026-12-02 실측(제품 프로젝트에서 고쳐지고 템플릿에는 환류되지 않았다 — 같은 날 shorts_parcer2
+    비교 중 이 템플릿에서 재현): `--help`가 `—`에서 죽었다. stdout을 UTF-8로 바꾸는 줄이 `parse_args()` 뒤에 있어
+    --help 출력이 그 전에 나갔다. count_claude_rules도 같은 구조라 함께 건다."""
+    p = _run(script, tmp_path, "--help")
+    assert "UnicodeEncodeError" not in p.stderr, f"{script} --help가 cp949에서 죽었다:\n{p.stderr}"
+    assert p.returncode == 0
+    assert "usage" in p.stdout
 
 
 @pytest.mark.parametrize("script,ok_codes", [

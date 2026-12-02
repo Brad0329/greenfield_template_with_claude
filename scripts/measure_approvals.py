@@ -500,9 +500,8 @@ def main() -> int:
     ap.add_argument("--sessions", type=int, default=1, help="최근 N개 세션 합산 (기본 1)")
     ap.add_argument("--min-calls", type=int, default=100,
                     help="이 미만이면 표본 부족으로 보고 처방하지 않는다 (기본 100)")
+    utf8_stdout()  # parse_args 앞 — --help 출력도 cp949 콘솔에서 죽지 않게
     args = ap.parse_args()
-
-    utf8_stdout()
 
     paths = find_sessions(args.session, args.sessions)
     calls = shell_calls(paths)

@@ -149,9 +149,8 @@ def main() -> int:
     ap.add_argument("path", nargs="?", default=str(ROOT / "CLAUDE.md"))
     ap.add_argument("--cap", type=int, default=DEFAULT_CAP)
     ap.add_argument("--guide", action="store_true", help="규칙을 넣고 빼는 원칙까지 출력")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # parse_args 앞 — --help도 cp949에서 죽지 않게
     args = ap.parse_args()
-
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     path = Path(args.path)
     if not path.exists():
