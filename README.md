@@ -50,7 +50,8 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (실패한 접�
 .claude/agents/*.md              ← 선택적 에이전트 5종 (검증 3 + 조사 1 + 문서 대조 1)
 .claude/skills/approval-audit/   ← /approval-audit — Phase 종료 시 승인 대기 원인 점검 (파이썬 3.10+)
 .claude/skills/debt-audit/       ← /debt-audit — Phase 3~5개마다 부채 점검(반복 실수·중복 로직·복수 원본). 목록만, 결정은 사용자
-.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) (settings.json에 등록)
+.claude/skills/unattended/       ← 무인 모드 규칙 본문 — "무인"이라고 할 때만 읽힌다(훅이 읽으라고 주입)
+.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
 .claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
@@ -160,7 +161,9 @@ plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md, 기준마�
 
 ## 무인으로 돌리려면
 
-"무인으로 진행해"라고 명시하면 CLAUDE.md '무인 모드'가 걸린다. 작업은 `unattended` 브랜치에만 쌓인다. 사용자가 하는 일은 넷:
+"무인으로 진행해"라고 명시하면 스킬 `unattended`(`.claude/skills/unattended/`)가 걸린다 — 2026-12-02에 CLAUDE.md에서
+옮겼다(무인을 안 쓰는 세션의 컨텍스트를 매번 먹지 않게). 스킬은 모델이 불러야 읽히므로 프롬프트의 "무인"은
+`unattended_trigger.py` 훅이, 남은 결정 대기·가정은 세션 시작 훅이 읽으라고 주입한다. 작업은 `unattended` 브랜치에만 쌓인다. 사용자가 하는 일은 넷:
 plan.md '결정 대기'에 답하기 · 마음에 안 드는 가정(`A-NNN`)을 '기각된 가정'에 적기 · 나머지 가정을 승인해 수용 기준으로
 옮기기 · **squash·rebase 없이** 병합하기. 답과 기각은 `unattended` 브랜치나 기본 브랜치의 plan.md에 적고 **커밋한다**(트리가 깨끗하지 않으면
 무인이 시작하지 않는다). 세션 시작 알림은 지금 체크아웃된 브랜치의 plan.md·docs/만 본다 — 병합 전 기본 브랜치에서는 안 보인다. `(가정 A-NNN)` 줄이 REQUIREMENTS에 남은 기능·Phase는 완료로 치지 않는다.

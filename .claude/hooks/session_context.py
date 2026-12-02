@@ -41,6 +41,8 @@ PHASE_LINE = re.compile(r"^- \[( |x|X)\] (Phase [^\s:]+)(.*)$")
 ASSUMPTION_ID = re.compile(r"A-\d+")
 ASSUMPTION_LINE = re.compile(r"\(가정 (A-\d+)\)")
 HEADING = re.compile(r"^## +(.*)$")
+UNATTENDED_SKILL_NOTICE = ("→ 위 결정 대기·가정을 다루기 전에 스킬 `unattended`(.claude/skills/unattended/SKILL.md)를 읽을 것 "
+                           "— 기각 처리·가정 표시 절차가 거기 있다.")
 
 
 def _section(lines: list[str], title_part: str) -> list[str]:
@@ -147,13 +149,17 @@ def build_context(root: Path) -> str:
 
     rejected = _items(lines, "기각된 가정")
     if rejected:
-        out.append(f"★ 기각된 가정 {len(rejected)}건 — 무인 실행이면 첫 작업으로 되돌린다"
-                   "(CLAUDE.md '무인 모드'). 무인이 아니면 지금 처리할지 사용자에게 물을 것.")
+        out.append(f"★ 기각된 가정 {len(rejected)}건 — 무인 실행이면 첫 작업으로 되돌린다. "
+                   "무인이 아니면 지금 처리할지 사용자에게 물을 것.")
 
     assumed = _pending_assumptions(root, rejected)
     if assumed:
         out.append(f"★ 승인 대기 가정 {len(assumed)}건({' · '.join(assumed)}) — 남아 있는 기능·Phase는 완료가 아니다. "
                    "무인이 아니면 승인·기각을 사용자에게 물을 것.")
+
+    if pending or rejected or assumed:
+        # 무인 규칙은 2026-12-02 CLAUDE.md에서 스킬로 옮겼다 — 위 알림을 처리하는 절차가 거기 있다.
+        out.append(UNATTENDED_SKILL_NOTICE)
 
     out += tail
     return "\n".join(out)

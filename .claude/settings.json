@@ -72,6 +72,18 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/unattended_trigger.py\"",
+            "timeout": 10,
+            "statusMessage": "무인 스킬 안내"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [

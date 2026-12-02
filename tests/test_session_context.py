@@ -118,6 +118,13 @@ def test_결정_대기와_기각이_비었으면_아무_말_하지_않는다(tmp
     text = build_context(_project(tmp_path))
     assert "결정 대기" not in text
     assert "기각된 가정" not in text
+    assert "unattended" not in text
+
+
+def test_무인_알림이_있으면_스킬을_읽으라고_한다(tmp_path):
+    # 무인 규칙은 CLAUDE.md가 아니라 스킬에 있다 — 알림만 내고 절차를 안 가리키면 처리 규칙 없이 손댄다.
+    text = build_context(_project(tmp_path, plan=PLAN + UNATTENDED))
+    assert "스킬 `unattended`" in text
 
 
 REQUIREMENTS = """# 요구사항
