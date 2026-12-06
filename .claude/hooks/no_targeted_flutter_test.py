@@ -27,7 +27,8 @@ r"""`flutter test`에 승인 창을 만드는 인자를 붙이면 막는다 (Pre
 
 **훅이 고장 나면 막지 않고 통과시킨다** — 훅 결함이 도구 사용을 봉쇄하면 안 된다.
 
-Flutter를 안 쓰는 프로젝트면 세 곳에서 지운다 — 이 훅, settings.json의 등록, `tests/test_no_targeted_flutter_test.py`.
+권한 모드가 auto이거나 Flutter를 안 쓰는 프로젝트면 세 곳에서 지운다 — 이 훅, settings.json의 등록,
+`tests/test_no_targeted_flutter_test.py`(CLAUDE.md 초기화 5번, `[H19]`).
 """
 
 import re

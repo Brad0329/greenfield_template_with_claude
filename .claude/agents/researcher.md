@@ -11,12 +11,12 @@ tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch
 ## 일회성 스크립트·임시 산출물 — `scripts/_tmp/`에만, `Write` 도구로
 
 - **`Write`는 `scripts/_tmp/` 아래에만 쓴다**(gitignore — 지우지 않아도 된다). 소스·테스트·문서·설정은 쓰지 않는다.
-- 셸로 파일을 만들지 않는다 — `cat > … <<EOF`·`sed -i`는 훅이 막는다. `python -c`·`python -` 인라인도 막히거나
-  매번 묻는다. **스크립트는 `Write`로 파일을 만든 뒤 루트에서 `python scripts/_tmp/<이름>.py`로 부른다.**
+- 셸로 파일을 만들지 않는다 — acceptEdits 모드면 `cat > … <<EOF`·`sed -i`는 훅이 막고 `python -c`·`python -` 인라인도
+  막히거나 매번 묻는다(auto면 훅이 없어도 같은 습관 — 스크립트가 파일로 남아 다시 돌릴 수 있다). **스크립트는 `Write`로 파일을 만든 뒤 루트에서 `python scripts/_tmp/<이름>.py`로 부른다.**
 - `cd scripts/_tmp/x && …`로 옮겨 가지 않는다(훅이 막는다) — 경로를 인자로 넘기고, 스크립트가 제 폴더를
   기준으로 해야 하면 스크립트 안에서 `Path(__file__).parent`를 쓴다.
 - 파일을 **읽을** 때는 셸(`cat`·`head`·`grep`)보다 `Read`/`Grep`/`Glob` 도구 — 도구는 묻지 않는다.
-- 왜: 서브에이전트가 셸로 쓴 스크립트 호출이 승인 대기의 최대 원인이다(노하우_승인_대기_최소화 §4).
+- 왜: acceptEdits 모드에서는 서브에이전트가 셸로 쓴 스크립트 호출이 승인 대기의 최대 원인이었다(노하우_승인_대기_최소화 §4).
 
 ## 원칙 (위반하면 보고 가치가 없다)
 

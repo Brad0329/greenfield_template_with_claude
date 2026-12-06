@@ -1,4 +1,4 @@
-r"""훅 4개의 **deny 출력이 콘솔 인코딩과 무관하게 나가는지** 검증한다.
+r"""차단 훅의 **deny 출력이 콘솔 인코딩과 무관하게 나가는지** 검증한다(권한 모드에 따라 1~6개 — 아래 CASES·_OPTIONAL).
 
 **이 테스트의 존재 이유** (2026-08-22 실측): 훅 4개가 전부 죽어 있었는데 기존 테스트 114건은
 전부 초록불이었다. `json.dumps(..., ensure_ascii=False)`가 cp949 콘솔에서 `—`(U+2014)를
@@ -32,18 +32,19 @@ HOOKS = ROOT / ".claude" / "hooks"
 #   (bidwatch 2026-09-30: no_abs_project_path가 빠져 있었다).
 CASES = [
     ("no_redundant_cd.py", f"cd {ROOT.as_posix()} && git log --oneline -1", "cd app"),
+]
+
+# 선택형 훅 — 초기화 때 권한 모드가 auto면 다섯 다, 아니면 Flutter가 아닐 때 flutter 훅만 파일째 지운다
+# (CLAUDE.md 초기화 5번). 지웠으면 여기서도 자동으로 빠진다. 위 no_redundant_cd는 승인과 별개인 정확성 훅이라
+# 항상 있어야 하고, 없으면 그대로 실패한다(조용히 빼지 않는다). 지운 훅이 settings.json에 남았는지는
+# test_hook_registration.py가 잡는다. 2026-09-05 초기화 시뮬레이션에서 훅을 지우자 이 파일이 "파일 없음"으로 죽은 실사례.
+_OPTIONAL = [
     ("no_output_filter.py", "flutter test 2>&1 | Select-Object -Last 12", "flutter test"),
     ("no_inline_python.py", 'python -c "print(1)"', "python scripts/measure_wait.py"),
     ("no_scratchpad_path.py",
      "python C:/Temp/claude/d0fe3eab-29eb-4a31-a94d-b3db864de789/scratchpad/x.py",
      "python scripts/measure_wait.py"),
     ("no_shell_file_write.py", "cat >> tests/x.py <<'EOF'\nx\nEOF", "cat docs/x.md"),
-]
-
-# 선택형 훅 — 초기화 때 Flutter가 아니면 파일째 지운다(CLAUDE.md 초기화 5번). 지웠으면 여기서도
-# 자동으로 빠진다. 위 훅들은 스택 중립이라 항상 있어야 하고, 없으면 그대로 실패한다(조용히 빼지 않는다).
-# 2026-09-05 초기화 시뮬레이션에서 이 훅을 지우자 이 파일의 4건이 "파일 없음"으로 죽은 실사례.
-_OPTIONAL = [
     ("no_targeted_flutter_test.py", "flutter test --plain-name x", "flutter test"),
 ]
 CASES += [c for c in _OPTIONAL if (HOOKS / c[0]).exists()]
