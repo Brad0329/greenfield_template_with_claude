@@ -21,6 +21,7 @@
 개수는 두 가지를 못 잰다 — 글머리 하나에 지시를 여러 개 붙여 넣는 것(개수 그대로)과 글머리 밖 문단.
 그래서 **줄 수·글자 수와 가장 긴 규칙 3개**를 함께 출력한다. 상한이 아니라 참고값이다: 위 요인 연구는 크기의
 효과를 못 찾았고 공식 문서는 200줄 미만을 권한다 — 근거가 갈려 exit 코드에는 넣지 않는다.
+절별 줄 수도 낸다(2026-12-06) — 줄 수를 줄이려면 어느 절이 길고, 그중 특정 시점에만 읽는 절이 무엇인지 봐야 한다.
 
 개수와 함께 **만료 표시(`EXPIRY_MARKER`)가 붙은 줄을 출력한다** — 한 번 통과하면 끝나는 게이트는
 조건이 채워졌을 때 지워야 하는데, 지울 시점을 기억하는 사람이 없다. Phase 종료 점검에 묻어간다.
@@ -123,6 +124,24 @@ def size(text: str) -> tuple[int, int]:
     return len(lines), sum(len(line) for line in lines)
 
 
+def section_sizes(text: str) -> list[tuple[str, int]]:
+    """(절 제목, 줄 수) — `## ` 제목마다, 제목 줄 포함. 첫 `## ` 앞은 "(머리말)"(있을 때만). `###`는 위 절에 든다.
+
+    이관 ⑤("특정 시점에만 읽는 절")의 후보를 고르는 근거다. 합은 `size()`의 줄 수와 같아야 한다.
+    """
+    out: list[tuple[str, int]] = []
+    title, count = "(머리말)", 0
+    for line in _body(text):
+        if line.startswith("## "):
+            if count:
+                out.append((title, count))
+            title, count = line[3:].strip(), 0
+        count += 1
+    if count:
+        out.append((title, count))
+    return out
+
+
 def longest_rules(text: str, top: int = 3) -> list[tuple[int, str]]:
     """(글자 수, 첫 줄) 긴 순서로 top개. 규칙 하나 = 그 줄 + 들여 쓴 이어지는 줄.
 
@@ -171,6 +190,9 @@ def main() -> int:
     n_lines, n_chars = size(text)
     over = "넘음" if n_lines >= DOC_LINE_TARGET else "이내"
     print(f"  분량(참고값, 상한 아님): {n_lines}줄 · {n_chars:,}자 — 공식 문서 권고 {DOC_LINE_TARGET}줄 미만 → {over}")
+    print("  절별 줄 수(특정 시점에만 읽는 절이 길면 --guide 이관 ⑤ 후보):")
+    for title, count in section_sizes(text):
+        print(f"    {count:4d}줄  {title[:50]}")
     print("  가장 긴 규칙(글머리에 붙여 넣으면 개수는 그대로다):")
     for chars, first in longest_rules(text):
         print(f"    {chars:5d}자  {first[:50]}")

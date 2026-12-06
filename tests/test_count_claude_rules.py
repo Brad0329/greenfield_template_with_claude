@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from count_claude_rules import (  # noqa: E402
-    DEFAULT_CAP, ROOT, expiry_lines, longest_rules, rule_lines, size,
+    DEFAULT_CAP, ROOT, expiry_lines, longest_rules, rule_lines, section_sizes, size,
 )
 
 
@@ -45,6 +45,15 @@ def test_만료_표시는_이어지는_줄에서도_찾고_초기화_블록은_�
 def test_분량은_초기화_블록을_빼고_잰다():
     text = "- 초기화 줄은 길어도 안 센다\n<!-- 초기화 블록 끝 -->\n- 가나\n본문\n"
     assert size(text) == (2, 6)
+
+
+def test_절별_줄_수는_머리말까지_빠짐없이_합이_전체와_같다():
+    """특정 시점에만 읽는 절을 고르는 근거라 조용히 틀리면 엉뚱한 절을 옮긴다(success_habit은 awk로 쟀다)."""
+    text = ("- 초기화\n<!-- 초기화 블록 끝 -->\n머리말\n\n"
+            "## 가\n- a\n- b\n\n## 나\n### 하위 절은 위 절에 든다\n- c\n")
+    got = section_sizes(text)
+    assert got == [("(머리말)", 2), ("가", 4), ("나", 3)]
+    assert sum(n for _, n in got) == size(text)[0]
 
 
 def test_가장_긴_규칙은_이어지는_줄까지_합쳐_잰다():
