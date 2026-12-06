@@ -197,6 +197,20 @@ def test_서브에이전트_기록까지_합쳐_센다(tmp_path, monkeypatch):
     assert find_sessions("s1", 1) == paths               # 세션 ID로 골라도 같다
 
 
+@pytest.mark.parametrize("root, slug", [
+    # 2026-12-06 실제 ~/.claude/projects/ 폴더 이름 31개에서 확인한 것: `_`·`.`도 `-`가 된다
+    (r"C:\Users\user\Documents\success_habit", "C--Users-user-Documents-success-habit"),
+    (r"C:\Users\user\Documents\vanasso.kr", "C--Users-user-Documents-vanasso-kr"),
+    (r"C:\Users\user\Documents\aafc\.claude\worktrees\x-1", "C--Users-user-Documents-aafc--claude-worktrees-x-1"),
+])
+def test_트랜스크립트_폴더_이름은_영숫자_밖을_전부_대시로(root, slug, monkeypatch):
+    """★ success_habit 2026-12-06: `_`를 안 바꿔 밑줄 든 프로젝트에서 측정기가 한 번도 못 돌았다."""
+    import measure_approvals
+    monkeypatch.delenv("CLAUDE_TRANSCRIPT_DIR", raising=False)
+    monkeypatch.setattr(measure_approvals, "ROOT", Path(root))
+    assert measure_approvals.transcript_dir().name == slug
+
+
 # ── ⑦ 승인 창 실측 기록 ─────────────────────────────────────────────────────
 
 def test_실측_기록은_고른_세션_것만_읽는다(tmp_path):

@@ -164,11 +164,16 @@ def utf8_stdout() -> None:
 # ── 트랜스크립트 ────────────────────────────────────────────────────────────
 
 def transcript_dir() -> Path:
-    """Claude Code가 이 프로젝트의 세션을 두는 곳."""
+    """Claude Code가 이 프로젝트의 세션을 두는 곳.
+
+    폴더 이름은 경로의 영숫자 밖 문자를 전부 `-`로 바꾼 것이다 — 2026-12-06 실제 폴더 31개에서
+    `:`·`\\`·`_`·`.`가 모두 `-`였다(공백·한글은 표본 없음). 예전엔 `:`·`\\`·`/`만 바꿔
+    밑줄 든 프로젝트(success_habit)에서 "디렉토리가 없다"로 죽었다.
+    """
     override = os.environ.get("CLAUDE_TRANSCRIPT_DIR")
     if override:
         return Path(override)
-    slug = str(ROOT).replace(":", "-").replace("\\", "-").replace("/", "-")
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))
     return Path.home() / ".claude" / "projects" / slug
 
 
