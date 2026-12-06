@@ -11,6 +11,9 @@
 # 서브에이전트(researcher·qa-tester)의 일회성 스크립트·임시 산출물 — .claude/agents/*.md
 scripts/_tmp/
 
+# implementer가 일하는 worktree — docs/playbooks/노하우_구현_위임.md
+.claude/worktrees/
+
 # 동봉 파이썬 도구(측정기·훅)의 부산물
 __pycache__/
 .pytest_cache/

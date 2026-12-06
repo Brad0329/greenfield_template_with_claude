@@ -1,6 +1,6 @@
 ---
 name: requirements-analyst
-description: 기능 구현 전에 요구사항을 구현 가능한 스펙으로 정리하고 답에 따라 구현이 갈리는 모호점은 질문 목록으로, 나머지는 가정 목록으로 반환하는 read-only 분석가. docs/REQUIREMENTS.md에 수용 기준이 없거나 애매한 기능을 구현하기 전에 사용. 메인 agent는 질문의 답을 사용자에게 받고 가정 목록을 사용자에게 그대로 보여 준 뒤, 둘 다 REQUIREMENTS.md에 반영하고 구현을 시작한다(질문이 없으면 가정 목록만 보여 주고 진행한다).
+description: 기능 구현 전에 요구사항을 구현 가능한 스펙으로 정리하고 답에 따라 구현이 갈리는 모호점은 질문 목록으로, 나머지는 가정 목록으로 반환하는 read-only 분석가. docs/REQUIREMENTS.md에 수용 기준이 없거나 애매한 기능을 구현하기 전에 사용. 메인 agent는 질문의 답을 사용자에게 받고 가정 목록을 사용자에게 그대로 보여 준 뒤, 둘 다 REQUIREMENTS.md에 반영·커밋하고 구현을 시작한다(새 기능은 implementer에게 — 커밋해야 worktree에 보인다. 질문이 없으면 가정 목록만 보여 주고 진행한다).
 tools: Read, Grep, Glob
 ---
 
