@@ -22,6 +22,12 @@
   변수 시작 형태는 허용 규칙에 안 걸려 매번 확인을 묻는다(실측 대기 77.8초, adb 실행은 2~5초).
   허용 규칙도 그 리터럴 경로로 `settings.local.json`에 등록한다(`settings.json`의 allow는 무효) —
   `노하우_승인_대기_최소화.md` §5 스타터에 3종(devices/install/logcat)이 들어 있다.
+- **화면 사전 점검**(CLAUDE.md '검증 원칙' — 판정은 사용자): 설치 뒤 `adb shell screencap -p /sdcard/check.png` →
+  `adb pull /sdcard/check.png scripts/_tmp/check.png` → `Read`로 본다. 빈 화면·넘침·글자 잘림만 보고, 화면 이동 말고
+  저장·체크·지우기 입력은 하지 않는다. `adb exec-out screencap -p > 파일`은 PowerShell 5.1의 `>`가 텍스트로 다시 써서
+  PNG가 깨질 수 있어 pull 형태로 적었다. **일반 트랙(저장 형식 변경)이면 백업·되돌리기 경로를 확인한 뒤에 앱을 켠다** —
+  켜는 순간 사용자 실데이터에 마이그레이션이 돈다. **미실측**(success_habit 2026-12-06 결정, 아직 안 돌림): screencap·pull 줄은
+  §5 스타터에 없어 acceptEdits면 첫 실행에 창이 뜬다 — 그때 "다시 묻지 않기"로 정답 패턴을 받아 스타터에 넣고, 결과도 보고 이 글머리를 고친다.
 
 ## 테스트
 
@@ -46,7 +52,7 @@
   새 안내 전에 `clearSnackBars()`.
 - **finder는 화면 전체를 훑는다.** `find.byType(...)` 전체 카운트는 앱바·다른 영역까지 세고,
   텍스트 매칭도 여러 곳에 걸린다 — 대상의 조상(ancestor)으로 범위를 좁힌다.
-- **골든 이미지는 기본 폰트가 모든 글자를 네모로 그려 쓸모없다.** 화면을 보여줘야 할 때는
+- **골든 이미지는 기본 폰트가 모든 글자를 네모로 그려 쓸모없다.** 테스트 안에서 화면을 보여줘야 할 때는
   렌더 트리의 Text 위젯을 순서대로 덤프해 재현한다(글자 크기까지 실제 값으로 나온다).
 - **`find.text`로는 rich text를 못 잡는다.** `라벨 : 값`을 하나의 RichText로 그리면 `Text.data`가
   없다 — 자유 양식 카드류 위젯 테스트는 `find.textContaining`을 쓴다.
