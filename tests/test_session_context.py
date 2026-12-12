@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / ".claude" / "hooks" / "session_context.py"
 sys.path.insert(0, str(HOOK.parent))
-from session_context import build_context  # noqa: E402
+from session_context import DONE_LINE_MAX, build_context  # noqa: E402
 
 PLAN = """# 전체 계획
 
@@ -41,8 +41,10 @@ PLAN = """# 전체 계획
 - Phase 002: A와 B 중 A — B는 오프라인에서 못 쓴다
 
 ## 사용자 실테스트 대기
-- 실기기에서 저장 후 재시작
-- <자동화 불가 항목: 플레이스홀더>
+- 실기기에서 저장 후 재시작 —
+  이어지는 줄도 싣는다
+- <자동화 불가 항목: 플레이스홀더
+  플레이스홀더의 둘째 줄>
 - 오프라인에서 검색
 
 ## 보류 항목
@@ -70,6 +72,32 @@ def test_Phase_줄은_자르지_않고_전부_싣는다(tmp_path):
         assert f"Phase {n}:" in text
 
 
+def test_완료_항목에_남은_상세는_접으라고_알린다(tmp_path):
+    text = build_context(_project(tmp_path))     # PLAN의 Phase 002 아래에 하위 항목 1줄이 있다
+    assert "접지 않은 완료 항목 1개(Phase 002 1줄)" in text
+    assert "'보류 항목'" in text                  # 남은 일을 옮길 곳까지 말한다 — 그냥 지우면 할 일이 사라진다
+
+
+def test_진행_중_Phase의_상세와_접힌_완료_Phase는_알리지_않는다(tmp_path):
+    plan = PLAN.replace("  - [ ] 하위 항목은 Phase 줄이 아니다\n", "") \
+               .replace("- [ ] Phase 003: MVP 코어\n", "- [ ] Phase 003: MVP 코어\n  - [x] 저장\n  - [ ] 목록\n")
+    assert "접지 않은" not in build_context(_project(tmp_path, plan=plan))
+
+
+def test_Phase가_아닌_완료_항목과_굵은_글씨도_센다(tmp_path):
+    plan = PLAN.replace("- [x] Phase 002: 프로젝트 세팅", "- [x] **F-061: 예문 지우기** — 완료") \
+               .replace("- [ ] Phase 003: MVP 코어", "- [ ] **Phase 003: MVP 코어**")
+    text = build_context(_project(tmp_path, plan=plan))
+    assert "접지 않은 완료 항목 1개(F-061 1줄)" in text
+    assert "현재 Phase: Phase 003" in text
+
+
+def test_상세를_완료_줄에_몰아_써도_알린다(tmp_path):
+    plan = PLAN.replace("  - [ ] 하위 항목은 Phase 줄이 아니다\n", "") \
+               .replace("요구사항 확정 (2026-09-01)", "가" * DONE_LINE_MAX)
+    assert "접지 않은 완료 항목 1개(Phase 001 한 줄이" in build_context(_project(tmp_path, plan=plan))
+
+
 def test_인계는_건수와_함께_읽으라고_한다(tmp_path):
     text = build_context(_project(tmp_path))
     assert "인계 2건" in text                # 플레이스홀더 1줄은 세지 않는다
@@ -79,12 +107,13 @@ def test_인계는_건수와_함께_읽으라고_한다(tmp_path):
 def test_인계가_비었으면_아무_말_하지_않는다(tmp_path):
     plan = PLAN.replace("- Phase 002: SQLite 잠금 → 원인은 백신 → 예외 경로로 해결\n", "") \
                .replace("- Phase 002: A와 B 중 A — B는 오프라인에서 못 쓴다\n", "")
-    assert "인계" not in build_context(_project(tmp_path, plan=plan))
+    assert "★ 인계" not in build_context(_project(tmp_path, plan=plan))
 
 
 def test_실테스트_대기는_건수와_함께_플레이스홀더를_빼고_싣는다(tmp_path):
     text = build_context(_project(tmp_path))
     assert "사용자 실테스트 대기 2건" in text
+    assert "저장 후 재시작 — 이어지는 줄도 싣는다" in text    # 첫 줄에서 조용히 자르지 않는다
     assert "오프라인에서 검색" in text
     assert "플레이스홀더" not in text
     assert "이 줄은 실테스트 대기가 아니다" not in text
@@ -180,7 +209,8 @@ def test_출고_plan_md에_훅이_찾는_절이_실제로_있다():
     # 절 이름이 어긋나면 훅은 빈 절로 읽고 조용히 넘어간다 — 이름을 실물과 대조한다.
     headings = [l for l in (ROOT / "work_log" / "plan.md").read_text(encoding="utf-8").splitlines()
                 if l.startswith("## ")]
-    for title in ("Phase 체크리스트", "인계", "사용자 실테스트 대기", "결정 대기", "기각된 가정"):
+    # '보류 항목'은 세지 않지만 접으라는 알림이 옮길 곳으로 가리킨다.
+    for title in ("Phase 체크리스트", "인계", "사용자 실테스트 대기", "결정 대기", "기각된 가정", "보류 항목"):
         assert sum(title in h for h in headings) == 1, title
 
 

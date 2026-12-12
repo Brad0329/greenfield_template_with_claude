@@ -1,4 +1,4 @@
-r"""세션이 시작될 때 plan.md의 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정과 docs/의 승인 대기 가정을 컨텍스트에 주입한다 (SessionStart 훅).
+r"""세션이 시작될 때 plan.md의 현재 Phase·접지 않은 완료 항목·인계 건수·실테스트 대기·결정 대기·기각된 가정과 docs/의 승인 대기 가정을 컨텍스트에 주입한다 (SessionStart 훅).
 
 **왜 훅인가**: "세션을 시작하면 plan.md를 읽는다"는 기억에 의존하는 규칙이고, 어겨도 아무 증상이
 없다(구버전 이해로 그냥 구현한다). 주입은 기계적으로 할 수 있으므로 구조로 옮겼다.
@@ -6,10 +6,14 @@ r"""세션이 시작될 때 plan.md의 현재 Phase·인계 건수·실테스트
 **무엇을 주입하나**:
   - plan.md 'Phase 체크리스트'의 최상위 Phase 줄 전부(완료/전체 건수와 함께 — 자르지 않는다)
   - 첫 미완료 Phase = 현재 Phase
+  - 완료했는데 상세가 남은 항목(Phase·F-NNN 모두. 아래 딸린 줄이 있거나 한 줄이 너무 길다) — 한 줄로 접으라고 알린다.
+    plan.md는 매 세션 읽히는데 실프로젝트 1곳에서 6주 만에 60KB가 됐고 74%가 끝난 Phase의 상세였다(2026-12-12).
+    접는 일은 기억에 기대면 빠지고, plan.md만 고친 커밋에서는 테스트도 안 도니 매 세션 도는 여기서 잡는다.
   - '인계' 절의 건수(플레이스홀더 제외) — 내용은 싣지 않고 읽으라고만 한다. Phase별 로그 파일을 가리키던
     것을 대신한다: 로그는 "그 번호의 Phase"에서만 가리켜져 다음 Phase 세션이 못 받았다(실프로젝트 실측,
     6개 중 3개가 한 번도 안 읽혔다). plan.md는 매 세션 읽히므로 인계를 거기 둔다.
-  - '사용자 실테스트 대기' 절의 항목(플레이스홀더 `<...>` 제외)
+  - '사용자 실테스트 대기' 절의 항목(플레이스홀더 `<...>` 제외). 여러 줄 항목은 이어지는 줄까지 싣는다 —
+    첫 줄만 실으면 잘렸다는 표시 없이 문장 중간에서 끊긴다(실프로젝트 6건 중 4건)
   - '결정 대기'·'기각된 가정' 절의 건수(무인 모드) — 절 이름이 plan.md와 어긋나면 조용히 0건이 되므로 테스트가 대조한다
   - docs/ 아래 `(가정 A-번호)`의 번호와 건수(승인 대기) — 지금 체크아웃된 브랜치의 파일만 본다
   - 위 셋(결정 대기·기각·승인 대기 가정) 중 하나라도 있으면 스킬 `unattended`를 읽으라는 한 줄 — 무인 규칙 본문은
@@ -39,10 +43,14 @@ from hook_io import add_context
 ROOT = Path(__file__).resolve().parents[2]
 
 INIT_MARKER = "템플릿 초기화 모드"
-PHASE_LINE = re.compile(r"^- \[( |x|X)\] (Phase [^\s:]+)(.*)$")
+# 굵은 글씨(`- [x] **Phase 001: …**`)도 받는다 — 안 받으면 "미완료 Phase가 없다"고 조용히 틀린다.
+PHASE_LINE = re.compile(r"^- \[( |x|X)\] \**(Phase [^\s:*]+)(.*)$")
+DONE_LINE = re.compile(r"^- \[[xX]\] \**([^:—*]{1,20})")
 ASSUMPTION_ID = re.compile(r"A-\d+")
 ASSUMPTION_LINE = re.compile(r"\(가정 (A-\d+)\)")
 HEADING = re.compile(r"^## +(.*)$")
+# 완료 항목 한 줄의 길이 상한 — 상세를 한 줄에 몰아 쓰는 것을 잡는다(시작값, 채록 test_plan_format.py와 같은 수)
+DONE_LINE_MAX = 250
 UNATTENDED_SKILL_NOTICE = ("→ 위 결정 대기·가정을 다루기 전에 스킬 `unattended`(.claude/skills/unattended/SKILL.md)를 읽을 것 "
                            "— 기각 처리·가정 표시 절차가 거기 있다.")
 
@@ -64,9 +72,40 @@ def _section(lines: list[str], title_part: str) -> list[str]:
 
 
 def _items(lines: list[str], title_part: str) -> list[str]:
-    """그 절의 글머리 항목. 안 채운 플레이스홀더(`- <...>`)는 뺀다."""
-    return [l for l in _section(lines, title_part)
-            if l.lstrip().startswith("-") and not l.lstrip().startswith("- <")]
+    """그 절의 글머리 항목. 글머리 없이 이어지는 줄은 앞 항목에 붙이고, 안 채운 플레이스홀더(`- <...>`)는 뺀다."""
+    items: list[list[str]] = []
+    for line in _section(lines, title_part):
+        text = line.strip()
+        if text.startswith("-"):
+            items.append([text])
+        elif items and text and not text.startswith(">"):
+            items[-1].append(text)
+    return [" ".join(parts) for parts in items if not parts[0].startswith("- <")]
+
+
+def _unfolded(checklist: list[str]) -> list[str]:
+    """상세가 남은 완료 항목들 — `Phase 002 3줄`처럼 이름과 남은 양. 진행 중 항목의 상세는 정상이라 뺀다.
+
+    Phase 줄만 보지 않는다 — Phase가 끝난 뒤 `- [x] F-061: …`로 쌓인 실프로젝트(체크리스트 4만 4천 자)를 놓쳤다.
+    """
+    done: list[tuple[str, int, int]] = []  # (이름, 줄 길이, 딸린 줄 수)
+    inside = False
+    for line in checklist:
+        if line.startswith("- "):
+            m = DONE_LINE.match(line)
+            inside = m is not None
+            if m is not None:
+                done.append((m.group(1).strip(), len(line), 0))
+        elif inside and line.strip() and not line.startswith(">"):
+            name, length, extra = done[-1]
+            done[-1] = (name, length, extra + 1)
+    out = []
+    for name, length, extra in done:
+        if extra:
+            out.append(f"{name} {extra}줄")
+        elif length > DONE_LINE_MAX:
+            out.append(f"{name} 한 줄이 {length}자")
+    return out
 
 
 def _pending_assumptions(root: Path, rejected: list[str]) -> list[str]:
@@ -123,7 +162,8 @@ def build_context(root: Path) -> str:
 
     lines = plan.read_text(encoding="utf-8").splitlines()
 
-    phases = [m for m in (PHASE_LINE.match(l) for l in _section(lines, "Phase 체크리스트")) if m]
+    checklist = _section(lines, "Phase 체크리스트")
+    phases = [m for m in (PHASE_LINE.match(l) for l in checklist) if m]
     done = sum(1 for m in phases if m.group(1).lower() == "x")
     current = next((m for m in phases if m.group(1) == " "), None)
 
@@ -136,6 +176,12 @@ def build_context(root: Path) -> str:
     else:
         out.append(f"현재 Phase: {current.group(2)}{current.group(3)}")
 
+    unfolded = _unfolded(checklist)
+    if unfolded:
+        out.append(f"★ 접지 않은 완료 항목 {len(unfolded)}개({' · '.join(unfolded)}) — 미확인 실테스트는 "
+                   "'사용자 실테스트 대기', 남은 일은 '보류 항목', 실패한 접근·버린 대안은 '인계', 되돌리면 비싼 결정과 근거는 '확정'으로 "
+                   "옮긴 뒤 Phase는 한 줄(제목·완료일)만 남기고 Phase 밖 기능은 줄째 지울 것.")
+
     handover = _items(lines, "인계")
     if handover:
         out.append(f"★ 인계 {len(handover)}건 — plan.md '인계' 절을 읽을 것(실패한 접근·버린 대안. 다시 밟지 않는다).")
@@ -143,7 +189,7 @@ def build_context(root: Path) -> str:
     waiting = _items(lines, "사용자 실테스트 대기")
     if waiting:
         out.append(f"사용자 실테스트 대기 {len(waiting)}건 — 확인 전 완료 선언 금지:")
-        out += [f"  {l.strip()}" for l in waiting]
+        out += [f"  {item}" for item in waiting]
 
     pending = _items(lines, "결정 대기")
     if pending:

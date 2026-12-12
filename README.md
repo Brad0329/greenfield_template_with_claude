@@ -39,7 +39,7 @@
      단위라 어디서 끊어도 상태가 남는다.
    - **게이트가 걸린 시점(첫 화면·첫 외부 입력·스키마 변경)에는 끊지 않는다** — 답을 받아 REQUIREMENTS·
      SCHEMA에 반영하고 커밋까지 한 뒤 끊는다. 대화에만 남은 합의는 다음 세션이 못 받는다.
-   - 끊기 전 셋: 커밋(+push) · plan.md 체크박스 · 실패한 접근이 있었으면 plan.md '인계' 절. 긴 세션은 자동
+   - 끊기 전 셋: 커밋(+push) · plan.md 체크박스(완료한 Phase는 한 줄로 접기) · 실패한 접근이 있었으면 plan.md '인계' 절. 긴 세션은 자동
      요약되지만 시행착오는 요약에서 빠지기 쉽다 — 그래서 인계는 "그때 바로"다.
 
 ```
@@ -55,7 +55,7 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (실패한 접�
 .claude/skills/approval-audit/   ← /approval-audit — Phase 종료 시 승인 대기 원인 점검 (파이썬 3.10+)
 .claude/skills/debt-audit/       ← /debt-audit — Phase 3~5개마다 부채 점검(반복 실수·중복 로직·복수 원본). 목록만, 결정은 사용자
 .claude/skills/unattended/       ← 무인 모드 규칙 본문 — "무인"이라고 하거나 결정 대기·가정이 남아 있을 때 읽힌다(훅이 읽으라고 주입)
-.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기(auto 모드면 cd 말고 다섯은 초기화 때 삭제) + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (settings.json에 등록)
+.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기(auto 모드면 cd 말고 다섯은 초기화 때 삭제) + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·접지 않은 완료 항목·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
 .claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
@@ -132,7 +132,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 | **CLAUDE.md** | 매 작업마다 지켜야 할 규칙·정책·함정 목록. 짧게, 링크 위주. **상한 규칙 100개**(`scripts/count_claude_rules.py`) — 설계 끝·Phase 종료 정리 때와 상한을 넘을 때 `count_claude_rules.py --guide`가 출력하는 원칙대로 이관 |
 | **docs/REQUIREMENTS.md** | 기능 요구사항 + 수용 기준의 단일 원본. 기능 번호와 상태는 '기능 목차' 표 한 곳에만 |
 | **docs/SCHEMA.md** | 스키마 변경 **결정**과 이유, 승인 게이트 (현재 상태는 코드가 정답) |
-| **work_log/plan.md** | 전체 계획·Phase 체크리스트(현재 Phase의 단일 원본)·**보류 항목**·무인 모드의 **결정 대기·기각된 가정·실행 기록**·**인계**(실패한 접근·버린 대안 — 있을 때만, 그때 바로). 검증 결과는 커밋 메시지에 |
+| **work_log/plan.md** | 전체 계획·Phase 체크리스트(현재 Phase의 단일 원본. 상세는 진행 중인 항목만, 완료하면 한 줄로 접는다)·**보류 항목**·무인 모드의 **결정 대기·기각된 가정·실행 기록**·**인계**(실패한 접근·버린 대안 — 있을 때만, 그때 바로). 검증 결과는 커밋 메시지에 |
 | **docs/playbooks/*.md** | 증상→원인→해결 상세. 사고 한 번 = 파일 하나. + CLAUDE.md에서 옮긴 특정 시점용 절(`노하우_*.md` — 여는 시점은 CLAUDE.md 한 줄이 가리킨다) |
 | **개인 메모리** | 접속정보, 개인 노하우 — **git에 안 들어가는 것** |
 
@@ -166,7 +166,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 plan.md에서 Phase 확인 → 수용 기준 확정(REQUIREMENTS.md, 기준마다 확인 방법까지) → 구현
 (새 기능은 기준을 커밋한 뒤 implementer → 메인이 diff 대조 → merge --ff-only·worktree 정리)
 → 전체 테스트 통과 → 수용 기준 대조 → (가능하면 /code-review)
-→ (가정 A-NNN) 줄 0건 확인(승인 대기·기각 처리 전 모두) → plan.md 체크 [x] (+ 실패한 접근·버린 대안이 있으면 plan.md '인계' 절) → 커밋·push
+→ (가정 A-NNN) 줄 0건 확인(승인 대기·기각 처리 전 모두) → plan.md 체크 [x]·한 줄로 접기(남은 일·실테스트·교훈·결정을 제 절로 옮긴 뒤 — 옮길 곳은 plan.md 체크리스트 머리말) → 커밋·push
 → 새 세션에서 다음 Phase를 권고(사용자가 이어 가라면 이 세션에서) — Phase 001 끝(경량은 수용 기준 뒤)에는 CLAUDE.md 정리
 ```
 
