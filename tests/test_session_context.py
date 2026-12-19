@@ -150,6 +150,39 @@ def test_결정_대기와_기각이_비었으면_아무_말_하지_않는다(tmp
     assert "unattended" not in text
 
 
+SPLIT_EMPTY = """
+## 작업 분할 — 누가·어떤 순서로 구현하나 (세팅 Phase 끝에 사용자 승인)
+
+> 설명 줄은 세지 않는다.
+
+- <승인: 날짜 플레이스홀더>
+- <F-NNN 플레이스홀더>
+"""
+SPLIT_DONE = SPLIT_EMPTY + "- 승인: 2026-12-19 이대로\n- F-001 기록 저장 — implementer · 묶음 1\n"
+
+
+def test_세팅이_끝났는데_작업_분할이_비었으면_승인받으라고_알린다(tmp_path):
+    # 분할안은 "Phase 002가 끝나면 보여 준다"는 기억에 기대는 단계다 — 빠져도 증상이 없어 여기서 잡는다.
+    text = build_context(_project(tmp_path, plan=PLAN + SPLIT_EMPTY))    # 현재 Phase 003
+    assert "작업 분할 미승인" in text
+    assert "노하우_구현_위임.md" in text                                   # 절차가 있는 곳을 가리킨다
+    assert "플레이스홀더" not in text
+
+
+def test_작업_분할이_적혀_있으면_알리지_않는다(tmp_path):
+    assert "작업 분할" not in build_context(_project(tmp_path, plan=PLAN + SPLIT_DONE))
+
+
+def test_세팅_Phase가_안_끝났으면_작업_분할을_재촉하지_않는다(tmp_path):
+    plan = PLAN.replace("- [x] Phase 002", "- [ ] Phase 002") + SPLIT_EMPTY    # 현재 Phase 002
+    assert "작업 분할" not in build_context(_project(tmp_path, plan=plan))
+
+
+def test_작업_분할_절이_없는_plan은_알리지_않는다(tmp_path):
+    # 이 절이 생기기 전에 만든 프로젝트 — 없는 절을 채우라고 하지 않는다.
+    assert "작업 분할" not in build_context(_project(tmp_path))
+
+
 def test_무인_알림이_있으면_스킬을_읽으라고_한다(tmp_path):
     # 무인 규칙은 CLAUDE.md가 아니라 스킬에 있다 — 알림만 내고 절차를 안 가리키면 처리 규칙 없이 손댄다.
     text = build_context(_project(tmp_path, plan=PLAN + UNATTENDED))
@@ -210,7 +243,7 @@ def test_출고_plan_md에_훅이_찾는_절이_실제로_있다():
     headings = [l for l in (ROOT / "work_log" / "plan.md").read_text(encoding="utf-8").splitlines()
                 if l.startswith("## ")]
     # '보류 항목'은 세지 않지만 접으라는 알림이 옮길 곳으로 가리킨다.
-    for title in ("Phase 체크리스트", "인계", "사용자 실테스트 대기", "결정 대기", "기각된 가정", "보류 항목"):
+    for title in ("Phase 체크리스트", "인계", "사용자 실테스트 대기", "결정 대기", "기각된 가정", "보류 항목", "작업 분할"):
         assert sum(title in h for h in headings) == 1, title
 
 

@@ -1,4 +1,4 @@
-r"""세션이 시작될 때 plan.md의 현재 Phase·접지 않은 완료 항목·인계 건수·실테스트 대기·결정 대기·기각된 가정과 docs/의 승인 대기 가정을 컨텍스트에 주입한다 (SessionStart 훅).
+r"""세션이 시작될 때 plan.md의 현재 Phase·접지 않은 완료 항목·작업 분할 미승인·인계 건수·실테스트 대기·결정 대기·기각된 가정과 docs/의 승인 대기 가정을 컨텍스트에 주입한다 (SessionStart 훅).
 
 **왜 훅인가**: "세션을 시작하면 plan.md를 읽는다"는 기억에 의존하는 규칙이고, 어겨도 아무 증상이
 없다(구버전 이해로 그냥 구현한다). 주입은 기계적으로 할 수 있으므로 구조로 옮겼다.
@@ -9,6 +9,11 @@ r"""세션이 시작될 때 plan.md의 현재 Phase·접지 않은 완료 항목
   - 완료했는데 상세가 남은 항목(Phase·F-NNN 모두. 아래 딸린 줄이 있거나 한 줄이 너무 길다) — 한 줄로 접으라고 알린다.
     plan.md는 매 세션 읽히는데 실프로젝트 1곳에서 6주 만에 60KB가 됐고 74%가 끝난 Phase의 상세였다(2026-12-12).
     접는 일은 기억에 기대면 빠지고, plan.md만 고친 커밋에서는 테스트도 안 도니 매 세션 도는 여기서 잡는다.
+  - 세팅 Phase가 끝났는데(현재 Phase 번호 3 이상) '작업 분할' 절이 비어 있으면 분할안을 승인받으라는 한 줄(2026-12-19).
+    "Phase 002가 끝나면 분할안을 보여 준다"는 기억에 기대는 단계이고 빠져도 증상이 없다(메인이 그냥 구현한다).
+    절이 아예 없는 plan.md(이 절이 생기기 전의 프로젝트), 번호에 숫자가 없는 Phase, 미완료 Phase가 없을 때는 아무 말도 하지 않는다
+    (`Phase 00N` 플레이스홀더는 0으로 읽혀 걸리지 않는다).
+    경량 경로는 Phase가 하나라 걸리지 않고, 표준으로 전환해 Phase를 나누면 그때부터 걸린다.
   - '인계' 절의 건수(플레이스홀더 제외) — 내용은 싣지 않고 읽으라고만 한다. Phase별 로그 파일을 가리키던
     것을 대신한다: 로그는 "그 번호의 Phase"에서만 가리켜져 다음 Phase 세션이 못 받았다(실프로젝트 실측,
     6개 중 3개가 한 번도 안 읽혔다). plan.md는 매 세션 읽히므로 인계를 거기 둔다.
@@ -51,6 +56,9 @@ ASSUMPTION_LINE = re.compile(r"\(가정 (A-\d+)\)")
 HEADING = re.compile(r"^## +(.*)$")
 # 완료 항목 한 줄의 길이 상한 — 상세를 한 줄에 몰아 쓰는 것을 잡는다(시작값, 채록 test_plan_format.py와 같은 수)
 DONE_LINE_MAX = 250
+# 작업 분할안은 세팅 Phase(표준 경로의 002) 끝에 승인받는다 — 현재 Phase 번호가 이 값 이상이면 끝난 것으로 본다
+SPLIT_DUE_PHASE = 3
+PHASE_NUMBER = re.compile(r"\d+")
 UNATTENDED_SKILL_NOTICE = ("→ 위 결정 대기·가정을 다루기 전에 스킬 `unattended`(.claude/skills/unattended/SKILL.md)를 읽을 것 "
                            "— 기각 처리·가정 표시 절차가 거기 있다.")
 
@@ -106,6 +114,18 @@ def _unfolded(checklist: list[str]) -> list[str]:
         elif length > DONE_LINE_MAX:
             out.append(f"{name} 한 줄이 {length}자")
     return out
+
+
+def _split_notice(lines: list[str], current: re.Match | None) -> str | None:
+    """세팅 Phase가 끝났는데 '작업 분할' 절이 비어 있으면 알림 한 줄. 그 외에는 None."""
+    if current is None or not any("작업 분할" in m.group(1) for m in map(HEADING.match, lines) if m):
+        return None
+    number = PHASE_NUMBER.search(current.group(2))
+    if number is None or int(number.group(0)) < SPLIT_DUE_PHASE or _items(lines, "작업 분할"):
+        return None
+    return ("★ 작업 분할 미승인 — 세팅 Phase가 끝났는데 plan.md '작업 분할' 절이 비어 있다. 새 기능을 구현하기 전에 "
+            "`docs/playbooks/노하우_구현_위임.md`대로(경량에서 전환해 그 파일이 없으면 템플릿 원본에서 가져온다) 분할안을 사용자에게 보여 "
+            "승인받고 그 절에 적을 것(무인 실행이면 만들지 않고 메인이 직접 구현한다).")
 
 
 def _pending_assumptions(root: Path, rejected: list[str]) -> list[str]:
@@ -181,6 +201,10 @@ def build_context(root: Path) -> str:
         out.append(f"★ 접지 않은 완료 항목 {len(unfolded)}개({' · '.join(unfolded)}) — 미확인 실테스트는 "
                    "'사용자 실테스트 대기', 남은 일은 '보류 항목', 실패한 접근·버린 대안은 '인계', 되돌리면 비싼 결정과 근거는 '확정'으로 "
                    "옮긴 뒤 Phase는 한 줄(제목·완료일)만 남기고 Phase 밖 기능은 줄째 지울 것.")
+
+    split = _split_notice(lines, current)
+    if split:
+        out.append(split)
 
     handover = _items(lines, "인계")
     if handover:
