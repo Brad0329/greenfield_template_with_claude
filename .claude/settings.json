@@ -26,36 +26,6 @@
             "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_redundant_cd.py\"",
             "timeout": 10,
             "statusMessage": "cd 접두사 검사"
-          },
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_output_filter.py\"",
-            "timeout": 10,
-            "statusMessage": "출력 필터 검사"
-          },
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_targeted_flutter_test.py\"",
-            "timeout": 10,
-            "statusMessage": "flutter test 인자 검사"
-          },
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_inline_python.py\"",
-            "timeout": 10,
-            "statusMessage": "인라인 파이썬 검사"
-          },
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_scratchpad_path.py\"",
-            "timeout": 10,
-            "statusMessage": "스크래치패드 경로 검사"
-          },
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_shell_file_write.py\"",
-            "timeout": 10,
-            "statusMessage": "셸 파일 쓰기 검사"
           }
         ]
       }

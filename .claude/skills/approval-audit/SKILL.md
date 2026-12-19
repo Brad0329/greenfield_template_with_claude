@@ -81,8 +81,9 @@ python scripts/measure_approvals.py
 - 규칙: **`.claude/settings.local.json`의 `permissions.allow`에만** 넣는다 — `settings.json`의
   `allow`는 이 환경에서 효력이 없다(실측). 패턴에 역슬래시를 쓰지 않는다(슬래시 경로).
 - 훅: 동봉 차단 훅은 **최대 6종**(`no_redundant_cd`(cd 복합·루트 `git -C`)·`no_output_filter`·`no_inline_python`·
-  `no_scratchpad_path`·`no_shell_file_write` + 선택형 `no_targeted_flutter_test` — auto 모드면 `no_redundant_cd` 말고 다섯을,
-  아니면 Flutter가 아닐 때 flutter 훅만 초기화 때 지운다). auto 모드 프로젝트에서 셸 형태 창이 다시 쌓이면 되살릴지 판단한다(`[H19]`).
+  `no_scratchpad_path`·`no_shell_file_write`·`no_targeted_flutter_test` — 등록된 채 출고되는 것은 `no_redundant_cd` 하나이고 나머지 다섯은 선택형이다:
+  auto 모드면 초기화 때 파일을 지우고, acceptEdits면 등록하되 Flutter가 아닐 때 flutter 훅만 지운다). auto 모드 프로젝트에서 셸 형태 창이 다시 쌓이면
+  템플릿 원본에서 가져와 등록할지 판단한다(`[H19]` — 등록 블록은 `노하우_승인_대기_최소화.md` §6).
   `session_context`는 차단이 아니라 SessionStart 주입 훅이라 이 점검 대상이 아니다. `log_permission_request`
   (PermissionRequest)는 측정용 기록 훅이다 — 막지 않으며, 이 점검의 재료를 만든다. `unattended_trigger`
   (UserPromptSubmit)는 "무인"이 든 프롬프트에 스킬 안내를 주입할 뿐이라 역시 대상이 아니다. **개수를 외우지 말고

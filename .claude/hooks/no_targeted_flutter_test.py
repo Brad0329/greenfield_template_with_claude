@@ -27,8 +27,9 @@ r"""`flutter test`에 승인 창을 만드는 인자를 붙이면 막는다 (Pre
 
 **훅이 고장 나면 막지 않고 통과시킨다** — 훅 결함이 도구 사용을 봉쇄하면 안 된다.
 
-권한 모드가 auto이거나 Flutter를 안 쓰는 프로젝트면 세 곳에서 지운다 — 이 훅, settings.json의 등록,
-`tests/test_no_targeted_flutter_test.py`(CLAUDE.md 초기화 5번, `[H19]`).
+**선택형 — 등록 없이 출고한다**(2026-12-19 `[H20]`): 기본 시작 모드 auto에서는 이 형태가 창을 띄우지 않는다. acceptEdits 프로젝트만
+`settings.json`에 등록하고(`노하우_승인_대기_최소화.md` §6), auto면 초기화 5번에서 이 파일과 테스트를 지운다.
+Flutter를 안 쓰는 프로젝트면 acceptEdits여도 등록하지 않고 이 훅과 `tests/test_no_targeted_flutter_test.py`를 지운다.
 """
 
 import re

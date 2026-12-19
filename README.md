@@ -55,7 +55,7 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (실패한 접�
 .claude/skills/approval-audit/   ← /approval-audit — Phase 종료 시 승인 대기 원인 점검 (파이썬 3.10+)
 .claude/skills/debt-audit/       ← /debt-audit — Phase 3~5개마다 부채 점검(반복 실수·중복 로직·복수 원본). 목록만, 결정은 사용자
 .claude/skills/unattended/       ← 무인 모드 규칙 본문 — "무인"이라고 하거나 결정 대기·가정이 남아 있을 때 읽힌다(훅이 읽으라고 주입)
-.claude/hooks/*.py               ← 습관 차단 훅 6종: cd 복합(루트 git -C 포함)·출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기(auto 모드면 cd 말고 다섯은 초기화 때 삭제) + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·접지 않은 완료 항목·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (settings.json에 등록)
+.claude/hooks/*.py               ← 습관 차단 훅: 등록된 것은 cd 복합(루트 git -C 포함) 1종. 선택형 5종(출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기)은 파일만 있고 등록돼 있지 않다 — acceptEdits 모드면 초기화 때 등록하고, auto면 파일을 지운다 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·접지 않은 완료 항목·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (선택형 5종 말고는 settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
 .claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
@@ -79,7 +79,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 | `노하우_외부API_데이터` | 문서 대신 실측 — 200이 성공이 아닐 수 있다 | **초기화 때 삭제** |
 | `노하우_프로세스` | 기록 시점·상태 어휘·커밋 단위·"문서는 두 번째 방어선" | **초기화 때 삭제** |
 | `노하우_작업_트랙` | 저위험/일반 트랙 — 기준은 "되돌리기 비용"인 이유와 헷갈리는 경계 | **초기화 때 삭제** |
-| `이력_승인_대기_실측` | 위 승인 대기 결론의 근거 — 프로젝트 6곳과 템플릿 자신의 실측, 뒤집힌 결론 `[H1]`~`[H19]`. 템플릿 원본을 고칠 때만 본다 | **초기화 때 삭제** |
+| `이력_승인_대기_실측` | 위 승인 대기 결론의 근거 — 프로젝트 6곳과 템플릿 자신의 실측, 뒤집힌 결론 `[H1]`~`[H20]`. 템플릿 원본을 고칠 때만 본다 | **초기화 때 삭제** |
 | `이력_템플릿_유무_실측` | 같은 프롬프트를 템플릿 있이·없이 돌린 비교 — 절차·채점표·결과 표·대형 실험 설계. 모델이 바뀔 때 다시 돈다 | **초기화 때 삭제** |
 | `이력_노하우_결정기록` | 검증·설계·프로세스·작업 트랙 노하우가 언제 왜 바뀌었는지 — 교체된 옛 판과 실험 전말. 템플릿 원본을 고칠 때만 본다 | **초기화 때 삭제** |
 | `팩_Flutter_Android` | 모바일 앱 빌드·위젯 테스트·플랫폼 함정 | 해당 없으면 삭제 |
@@ -115,11 +115,11 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
   프로젝트 2곳이 "자동"으로 시작했다(실측). 종전 `acceptEdits`는 이 기본값을 덮어 막고 있었다.
   - 데스크톱 앱 모드 선택기에서 고른 모드는 **폴더별로 기억되고 `defaultMode`보다 우선**한다.
   - 모드 선택기에 **Auto가 없으면**(계정·모델·관리 정책) Manual로 떨어져 파일 수정마다 묻는다 — 그때
-    `settings.json`의 `permissions`에 `"defaultMode": "acceptEdits"`를 되살린다. 프로젝트 파일에 `"auto"`를 쓰면 무시된다.
+    `settings.json`의 `permissions`에 `"defaultMode": "acceptEdits"`를 되살리고 선택형 차단 훅을 등록한다(CLAUDE.md 초기화 5번). 프로젝트 파일에 `"auto"`를 쓰면 무시된다.
 - 며칠 써본 뒤 `/fewer-permission-prompts`로 실사용 기반 갱신 — 이 명령은 결과를 `settings.json`에
   쓰므로 **추가된 줄을 `settings.local.json`으로 옮기고 `settings.json`의 `allow`는 다시 비운다.**
 - **클라우드 세션(claude.ai/code)에서도 수정 없이 돈다**(2026-09-30 실측, Ubuntu·Default 환경): 세션 시작 훅 주입,
-  차단 훅(`2>&1` 거부), `python`·`python3` 둘 다 있어 훅 명령 그대로. 그 실측은 `pytest`를 포함하지 않았다 — 리눅스에서
+  차단 훅(`2>&1` 거부 — 당시는 `no_output_filter`가 등록된 채였다), `python`·`python3` 둘 다 있어 훅 명령 그대로. 그 실측은 `pytest`를 포함하지 않았다 — 리눅스에서
   루트 `cd`·`git -C` 판정이 죽어 있던 결함(테스트 19건 실패)을 2026-11-25에 고쳤고, 리눅스 재실행은 아직이다. 준비는 GitHub에 Claude 권한 허가(github.com/apps/claude)와
   환경 선택뿐 — **다른 프로젝트용 환경을 물려 쓰지 말 것**(그 시작 스크립트·키가 따라 들어온다).
   클라우드는 GitHub에서 복제하므로 **로컬 커밋은 push한 뒤** 열고, 작업은 `claude/…` 브랜치에 쌓이니 PR로 합친다.

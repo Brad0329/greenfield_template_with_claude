@@ -1,4 +1,4 @@
-r"""차단 훅의 **deny 출력이 콘솔 인코딩과 무관하게 나가는지** 검증한다(권한 모드에 따라 1~6개 — 아래 CASES·_OPTIONAL).
+r"""차단 훅의 **deny 출력이 콘솔 인코딩과 무관하게 나가는지** 검증한다(남긴 파일에 따라 1~6개 — 아래 CASES·_OPTIONAL).
 
 **이 테스트의 존재 이유** (2026-08-22 실측): 훅 4개가 전부 죽어 있었는데 기존 테스트 114건은
 전부 초록불이었다. `json.dumps(..., ensure_ascii=False)`가 cp949 콘솔에서 `—`(U+2014)를
@@ -34,10 +34,11 @@ CASES = [
     ("no_redundant_cd.py", f"cd {ROOT.as_posix()} && git log --oneline -1", "cd app"),
 ]
 
-# 선택형 훅 — 초기화 때 권한 모드가 auto면 다섯 다, 아니면 Flutter가 아닐 때 flutter 훅만 파일째 지운다
-# (CLAUDE.md 초기화 5번). 지웠으면 여기서도 자동으로 빠진다. 위 no_redundant_cd는 승인과 별개인 정확성 훅이라
-# 항상 있어야 하고, 없으면 그대로 실패한다(조용히 빼지 않는다). 지운 훅이 settings.json에 남았는지는
-# test_hook_registration.py가 잡는다. 2026-09-05 초기화 시뮬레이션에서 훅을 지우자 이 파일이 "파일 없음"으로 죽은 실사례.
+# 선택형 훅 — 등록 없이 출고한다(2026-12-19). 초기화 때 권한 모드가 auto면 다섯 다, acceptEdits면 Flutter가 아닐 때
+# flutter 훅만 파일째 지우고 나머지를 등록한다(CLAUDE.md 초기화 5번). 지웠으면 여기서도 자동으로 빠지고, 등록 여부와
+# 무관하게 파일이 있으면 잰다. 위 no_redundant_cd는 승인과 별개인 정확성 훅이라 항상 있어야 하고, 없으면 그대로
+# 실패한다(조용히 빼지 않는다). 등록한 훅의 파일이 없는지는 test_hook_registration.py가 잡는다.
+# 2026-09-05 초기화 시뮬레이션에서 훅을 지우자 이 파일이 "파일 없음"으로 죽은 실사례.
 _OPTIONAL = [
     ("no_output_filter.py", "flutter test 2>&1 | Select-Object -Last 12", "flutter test"),
     ("no_inline_python.py", 'python -c "print(1)"', "python scripts/measure_wait.py"),
