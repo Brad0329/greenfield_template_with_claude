@@ -197,6 +197,16 @@ def test_서브에이전트_기록까지_합쳐_센다(tmp_path, monkeypatch):
     assert find_sessions("s1", 1) == paths               # 세션 ID로 골라도 같다
 
 
+def test_같은_호출의_사본은_한_번만_센다(tmp_path):
+    """★ 2026-12-23 실측: 사본 줄이 있는 세션 9개의 셸 호출 524건을 836건으로 셌다(1.6배). 표본 기준(100건)과 원인 분류가 이 수를 쓴다.
+    사본은 두 곳에서 온다 — ① 같은 파일의 `api-request-blob` 줄(보낸 메시지의 사본, 2.1.304~) ② 이어받은 세션의 파일."""
+    first, resumed = tmp_path / "s1.jsonl", tmp_path / "s2.jsonl"
+    call = _tool_use("git status")
+    first.write_text(call + "\n" + json.dumps({"type": "api-request-blob", **json.loads(call)}) + "\n", encoding="utf-8")
+    resumed.write_text(call + "\n" + _tool_use("git push") + "\n", encoding="utf-8")
+    assert [c for _, c in shell_calls([first, resumed])] == ["git status", "git push"]
+
+
 @pytest.mark.parametrize("root, slug", [
     # 2026-12-06 실제 ~/.claude/projects/ 폴더 이름 31개에서 확인한 것: `_`·`.`도 `-`가 된다
     (r"C:\Users\user\Documents\success_habit", "C--Users-user-Documents-success-habit"),

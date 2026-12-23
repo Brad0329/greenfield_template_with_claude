@@ -21,6 +21,12 @@ hanjadic 2026-08-20 실측에서 **양쪽으로 틀렸다**:
 트랜스크립트의 `tool_use`와 짝 `tool_result`의 **timestamp 간격**이다. 승인 창이 떠 있는
 동안 도구는 아직 실행되지 않았으므로, 그 대기가 이 간격에 그대로 들어온다.
 
+**★ 한 응답에 묶인 호출의 간격에는 남의 시간이 섞인다 — 빼고 잰다**(2026-12-23, 템플릿 이력 [H21]).
+① 앞 호출이 도는 시간: 묶음은 대개 차례로 돈다. findchem 2026-09-15의 `Write` 137초는 같은 묶음 앞의
+`flutter analyze` 131초였다. ② 나머지 호출을 써 내려간 시간: 파일 수정은 응답이 다 나온 뒤에 돈다. 0.2초짜리
+첫 수정이 38초로 찍혔다. 그래서 시작은 불린 때·응답이 다 나온 때·앞 호출이 끝난 때 중 **가장 늦은 때**다.
+나란히 돈 호출(읽기 명령)은 제 시간보다 짧게 나올 수 있다 — 대신 합계가 실제로 기다린 시간에 가깝다.
+
 **★ 같은 명령을 전후로 비교하는 것이 가장 확실하다.** 절대값에는 명령 자체 시간이
 섞여 있다(측정기 스크립트는 그 자체로 4~6초다). 실측 예: 같은 호출이 승인 상태 변화
 전후로 36.3초 → 4.3초 — 그 27초가 승인 대기였다.
@@ -61,42 +67,57 @@ def _label(name: str, payload: dict) -> str:
     return " ".join(str(raw).split())
 
 
+def _read(path: Path) -> tuple[dict[str, list[tuple]], dict[str, datetime], dict[str, datetime]]:
+    """기록 파일 하나 → (응답별 호출 [(id, 불린 때, 도구, 명령)], 응답이 다 나온 때, 호출이 끝난 때)."""
+    calls: dict[str, list[tuple]] = {}
+    written: dict[str, datetime] = {}
+    ended: dict[str, datetime] = {}
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            # 트랜스크립트가 쓰이는 중이면 마지막 줄이 잘려 있을 수 있다.
+            # 그 한 줄만 버리고 계속한다.
+            continue
+        message = ev.get("message") or {}
+        content = message.get("content")
+        if not isinstance(content, list) or not ev.get("timestamp"):
+            continue  # 시각 없는 줄은 보낸 메시지의 사본이다(`api-request-blob`) — 같은 호출이 이미 제 줄에 있다
+        at = datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00"))
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                label = _label(block["name"], block.get("input") or {})
+                calls.setdefault(message.get("id") or block["id"], []).append((block["id"], at, block["name"], label))
+            elif block.get("type") == "tool_result":
+                ended[block.get("tool_use_id")] = at
+        if message.get("id"):
+            written[message["id"]] = at  # 블록마다 한 줄씩 적힌다 — 마지막 줄의 시각이 남는다
+    return calls, written, ended
+
+
 def measure(paths: list[Path]) -> list[tuple[float, str, str]]:
-    """[(초, 도구, 명령)] — tool_use와 짝 tool_result의 간격."""
-    pending: dict[str, tuple[str, str, str]] = {}
+    """[(초, 도구, 명령)] — tool_use와 짝 tool_result의 간격에서 같은 묶음의 남의 시간을 뺀 것(머리말 '재는 것')."""
     rows: list[tuple[float, str, str]] = []
+    counted: set[str] = set()
     for path in paths:
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if not line.strip():
+        calls, written, ended = _read(path)
+        for response, batch in calls.items():
+            if response in counted:  # 이어받은 세션은 앞 세션의 응답을 같은 id·시각으로 다시 담는다
                 continue
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError:
-                # 트랜스크립트가 쓰이는 중이면 마지막 줄이 잘려 있을 수 있다.
-                # 그 한 줄만 버리고 계속한다.
-                continue
-            content = (ev.get("message") or {}).get("content")
-            if not isinstance(content, list):
-                continue
-            ts = ev.get("timestamp")
-            for block in content:
-                if not isinstance(block, dict):
+            counted.add(response)
+            others = [written[response]] if response in written else []
+            for call_id, called, tool, cmd in batch:
+                end = ended.get(call_id)
+                if end is None:  # 세션이 끊겨 결과가 없는 호출 — 0초로 세지 않고 버린다
                     continue
-                if block.get("type") == "tool_use" and block.get("name") in TOOLS:
-                    pending[block["id"]] = (
-                        ts,
-                        block["name"],
-                        _label(block["name"], block.get("input") or {}),
-                    )
-                elif block.get("type") == "tool_result":
-                    hit = pending.pop(block.get("tool_use_id"), None)
-                    if hit is None or not (hit[0] and ts):
-                        continue
-                    t0, tool, cmd = hit
-                    delta = datetime.fromisoformat(
-                        ts.replace("Z", "+00:00")
-                    ) - datetime.fromisoformat(t0.replace("Z", "+00:00"))
-                    rows.append((delta.total_seconds(), tool, cmd))
+                if tool in TOOLS:  # 재지 않는 도구도 뒤 호출을 기다리게 하므로 아래 others에는 넣는다
+                    begin = max([called, *(t for t in others if t <= end)])
+                    rows.append(((end - begin).total_seconds(), tool, cmd))
+                others.append(end)
     return rows
 
 
@@ -147,6 +168,7 @@ def main() -> int:
     print("\n[읽는 법]")
     print("  ★ 절대값에는 **명령 자체 시간**이 섞여 있다. 규칙을 고쳤으면")
     print("    `--grep <명령>`으로 **같은 호출의 전후**를 비교해라 — 그 차이가 승인 대기다.")
+    print("  ★ 한 응답에 묶인 호출은 앞 호출이 도는 시간과 응답을 마저 쓰는 시간을 **빼고** 쟀다.")
     print("  ★ 다만 그 차이의 원인(내 규칙 vs 사용자의 '항상 허용')은 벽시계로 못 가른다.")
     print("    판정은 settings.local.json에 **새로** 적혔는지로 한다.")
     return 0

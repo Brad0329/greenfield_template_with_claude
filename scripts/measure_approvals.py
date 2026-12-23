@@ -289,8 +289,13 @@ def print_sessions(paths: list[Path]) -> None:
 
 
 def shell_calls(paths: list[Path]) -> list[tuple[str, str]]:
-    """[(도구명, 명령)] — Bash/PowerShell 호출만."""
+    """[(도구명, 명령)] — Bash/PowerShell 호출만. 같은 호출(id)은 한 번만 센다.
+
+    기록에는 같은 호출이 두 번 담긴다 — 보낸 메시지의 사본 줄(`api-request-blob`, Claude Code 2.1.304~)과
+    이어받은 세션이 다시 담은 앞 세션. 그대로 세자 셸 호출 524건이 836건이 됐다(2026-12-23, 템플릿 이력 [H21]).
+    """
     out: list[tuple[str, str]] = []
+    counted: set[str] = set()
     for path in paths:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if not line.strip():
@@ -305,7 +310,8 @@ def shell_calls(paths: list[Path]) -> list[tuple[str, str]]:
                 continue
             for c in content:
                 if (isinstance(c, dict) and c.get("type") == "tool_use"
-                        and c.get("name") in ("Bash", "PowerShell")):
+                        and c.get("name") in ("Bash", "PowerShell") and c.get("id") not in counted):
+                    counted.add(c.get("id"))
                     cmd = (c.get("input") or {}).get("command", "")
                     if cmd:
                         out.append((c["name"], cmd))
