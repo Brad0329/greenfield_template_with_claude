@@ -15,7 +15,7 @@ grep은 같은 단어만 잡는다. 실제로 남는 모순은 단어가 다르�
 ## 읽는 범위 — 빠뜨리지 않는다
 - `CLAUDE.md`(HTML 주석 안의 초기화 블록 포함) · `README.md`
 - `docs/` 전체(`playbooks/`·REQUIREMENTS·SCHEMA) · `work_log/plan.md`
-- `.claude/skills/*/SKILL.md` · `.claude/agents/*.md` — "문서"로 안 보여 대조에서 빠지던 곳
+- `.claude/skills/*/SKILL.md` · `.claude/agents/*.md` · `.claude/rules/*.md`(있으면) — "문서"로 안 보여 대조에서 빠지던 곳
 - `.claude/hooks/*.py` · `scripts/*.py`의 머리말 주석과 **사용자·AI에게 출력하는 문구**
 - `.claude/settings.json`의 주석성 값(차단 사유 문구 등)
 

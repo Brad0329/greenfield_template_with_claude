@@ -1,21 +1,29 @@
-"""규칙 개수 측정기(`scripts/count_claude_rules.py`) 검증 + 실제 CLAUDE.md 상한 검사.
+"""규칙 개수·줄 수 측정기(`scripts/count_claude_rules.py`) 검증 + 실제 CLAUDE.md 상한 검사.
 
 마지막 테스트가 이 파일의 존재 이유다 — **실제 CLAUDE.md가 상한을 넘으면 pytest가 빨간불이
 된다.** 문서에 적힌 상한은 지켜지지 않았다(15KB 상한을 넘긴 채 커밋된 실사례, 2026-09-05).
-구조로 강제한다.
+구조로 강제한다. 줄 수도 참고값으로만 내던 동안에는 한 번도 200줄 아래로 내려가지 않았다(2026-12-23).
 
 실행: python -m pytest tests/test_count_claude_rules.py
 """
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from count_claude_rules import (  # noqa: E402
-    DEFAULT_CAP, ROOT, expiry_lines, longest_rules, rule_lines, section_sizes, size,
+    DEFAULT_CAP, LINE_CAP, ROOT, expiry_lines, longest_rules, rule_lines, section_sizes, size,
 )
+
+
+def _run(*args: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ, PYTHONIOENCODING="cp949")
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / "count_claude_rules.py"), *args],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
 
 def test_글머리와_번호를_센다():
@@ -69,21 +77,28 @@ def test_가장_긴_규칙은_이어지는_줄까지_합쳐_잰다():
 
 def test_상한을_넘으면_넣고_빼는_원칙을_출력한다():
     """CLAUDE.md에서 원칙을 옮겨 왔다 — 넘었을 때 안 보이면 이관 절차가 어디에도 없다."""
-    import os
-    import subprocess
-    script = ROOT / "scripts" / "count_claude_rules.py"
-    env = dict(os.environ, PYTHONIOENCODING="cp949")
-    over = subprocess.run([sys.executable, str(script), "--cap", "1"],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    over = _run("--cap", "1")
     assert over.returncode == 1
     assert "넘으면 이관" in over.stdout
-    within = subprocess.run([sys.executable, str(script)],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    within = _run()
     assert within.returncode == 0
     assert "넘으면 이관" not in within.stdout   # 평소에는 개수만 — --guide를 줄 때만
 
 
+def test_규칙_개수가_그대로여도_줄_수가_상한에_닿으면_실패한다(tmp_path):
+    """상한은 "200줄 미만"이다 — 199줄은 통과하고 200줄은 막는다."""
+    for n_lines, code in ((LINE_CAP - 1, 0), (LINE_CAP, 1)):
+        path = tmp_path / f"{n_lines}.md"
+        path.write_text("- 규칙 하나\n" + "  이어지는 줄\n" * (n_lines - 1), encoding="utf-8")
+        got = _run(str(path))
+        assert got.returncode == code, got.stdout
+        assert ("넘으면 이관" in got.stdout) == bool(code)
+
+
 def test_실제_CLAUDE_md가_상한_이내다():
     """★ 여기가 게이트다. 빨간불이면 규칙을 더 넣지 말고 이관한다."""
-    n = len(rule_lines((ROOT / "CLAUDE.md").read_text(encoding="utf-8")))
-    assert 0 < n <= DEFAULT_CAP, f"CLAUDE.md 규칙 {n}개 > 상한 {DEFAULT_CAP}개 — 이관할 것"
+    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    n, n_lines = len(rule_lines(text)), size(text)[0]
+    how = "`python scripts/count_claude_rules.py --guide`대로 이관할 것"
+    assert 0 < n <= DEFAULT_CAP, f"CLAUDE.md 규칙 {n}개 > 상한 {DEFAULT_CAP}개 — {how}"
+    assert n_lines < LINE_CAP, f"CLAUDE.md {n_lines}줄 — 상한은 {LINE_CAP}줄 미만이다. {how}"
