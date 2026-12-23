@@ -57,7 +57,7 @@ work_log/plan.md                 ← 전체 계획 단일 원본 (사용자가 �
 .claude/skills/unattended/       ← 무인 모드 규칙 본문 — "무인"이라고 하거나 결정 대기·가정이 남아 있을 때 읽힌다(훅이 읽으라고 주입)
 .claude/hooks/*.py               ← 습관 차단 훅: 등록된 것은 cd 복합(루트 git -C 포함) 1종. 선택형 5종(출력 필터·flutter test 인자·인라인 파이썬·스크래치패드 절대경로·셸 파일 쓰기)은 파일만 있고 등록돼 있지 않다 — acceptEdits 모드면 초기화 때 등록하고, auto면 파일을 지운다 + 세션 시작 주입 1종(session_context — plan.md 현재 Phase·접지 않은 완료 항목·작업 분할 미승인·인계 건수·실테스트 대기·결정 대기·기각된 가정, docs/의 승인 대기 가정, 원격에 안 올라간 커밋 수) + 승인 창 기록 1종(log_permission_request) + 무인 스킬 안내 1종(unattended_trigger — 프롬프트에 "무인"이 있으면 스킬을 읽으라고 주입) (선택형 5종 말고는 settings.json에 등록)
 scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 분류(예측) · measure_wait.py ← 벽시계 (테스트 동봉)
-.claude/settings.json            ← deny(안전장치) + 훅 등록. allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
+.claude/settings.json            ← deny(안전장치) + 훅 등록 + worktree 출발점(로컬 HEAD). allow는 비어 있다 — 규칙은 settings.local.json에(효력이 거기만 있다)
 ```
 
 ## 동봉된 노하우·팩·이력 (실전 프로젝트의 교훈 환류)
@@ -92,7 +92,7 @@ scripts/measure_approvals.py     ← 승인 창 실측 기록 집계 + 원인 �
 
 **허용 규칙은 `.claude/settings.local.json`에 만든다 — `settings.json`의 `allow`는 비어 있고,
 채워도 효력이 없다** (2026-08-22 실측: 세션 전부터 있던 규칙이 물었다. 같은 파일의 `hooks`·
-`env`·`deny`는 그대로 둔다). local은 gitignore라 공유되는 허용 규칙은 불가능하다 — 초기화 때
+`env`·`deny`·`worktree`는 그대로 둔다). local은 gitignore라 공유되는 허용 규칙은 불가능하다 — 초기화 때
 `노하우_승인_대기_최소화.md`의 **settings.local.json 스타터**를 붙여 넣고 이 스택에 없는 줄을
 빼고 이 스택의 자리 넷(테스트·빌드·정적 분석·설치)을 채운 뒤, 자주 쓰는 호출은 "다시 묻지 않기"로 쌓아 간다. 와일드카드는 작동하지만 **패턴에
 역슬래시가 있으면 죽는다** — 경로는 슬래시로. **틀린 기본값은 빈 칸보다 나쁘다** — 죽은 파일에

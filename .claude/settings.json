@@ -16,6 +16,9 @@
       "PowerShell(git checkout -- *)"
     ]
   },
+  "worktree": {
+    "baseRef": "head"
+  },
   "hooks": {
     "PreToolUse": [
       {
