@@ -19,15 +19,16 @@
   USB 테더링이 켜져 있으면 ADB 인터페이스가 안 열리고, 제조사 보안 기능(삼성 Auto Blocker)이
   USB 명령을 막기도 한다.
 - **adb는 PATH에 없다 — 전체 경로를 글자 그대로(리터럴) 쓴다.** `& (Join-Path …)` 같은
-  변수 시작 형태는 허용 규칙에 안 걸려 매번 확인을 묻는다(실측 대기 77.8초, adb 실행은 2~5초).
+  변수 시작 형태는 허용 규칙에 안 걸려 매번 확인을 묻는다(auto가 아닌 모드, 실측 대기 77.8초, adb 실행은 2~5초).
   허용 규칙도 그 리터럴 경로로 `settings.local.json`에 등록한다(`settings.json`의 allow는 무효) —
   `노하우_승인_대기_최소화.md` §5 스타터에 3종(devices/install/logcat)이 들어 있다.
-- **화면 사전 점검**(CLAUDE.md '검증 원칙' — 판정은 사용자): 설치 뒤 `adb shell screencap -p /sdcard/check.png` →
-  `adb pull /sdcard/check.png scripts/_tmp/check.png` → `Read`로 본다. 빈 화면·넘침·글자 잘림만 보고, 화면 이동 말고
-  저장·체크·지우기 입력은 하지 않는다. `adb exec-out screencap -p > 파일`은 PowerShell 5.1의 `>`가 텍스트로 다시 써서
-  PNG가 깨질 수 있어 pull 형태로 적었다. **일반 트랙(저장 형식 변경)이면 백업·되돌리기 경로를 확인한 뒤에 앱을 켠다** —
-  켜는 순간 사용자 실데이터에 마이그레이션이 돈다. **미실측**(success_habit 2026-12-06 결정, 아직 안 돌림): screencap·pull 줄은
-  §5 스타터에 없어 acceptEdits면 첫 실행에 창이 뜬다 — 그때 "다시 묻지 않기"로 정답 패턴을 받아 스타터에 넣고, 결과도 보고 이 글머리를 고친다.
+- **화면 사전 점검**(CLAUDE.md '검증 원칙' — 판정은 사용자): 설치 뒤 Git Bash에서 `adb exec-out screencap -p > scripts/_tmp/check.png` →
+  `Read`로 본다. 빈 화면·넘침·글자 잘림만 보고, 화면 이동 말고 저장·체크·지우기 입력은 하지 않는다. PowerShell 5.1의 `>`는 PNG를 텍스트로
+  다시 써서 깨뜨릴 수 있으니 거기서는 `cmd /c`로 감싼다. **폰 화면이 꺼져 있으면 검은 화면만 찍힌다** — 앱 고장으로 읽기 전에
+  `adb shell dumpsys power`의 `mWakefulness`가 `Awake`인지 보고, 아니면 사용자에게 켜 달라고 한다(잠금은 풀지 않는다). **접는 폰은 화면이 둘이라 PNG 대신 경고 글이 저장된다** —
+  `adb shell dumpsys SurfaceFlinger --display-id`로 id를 보고 `screencap -d <id> -p`로 찍는다. **일반 트랙(저장 형식 변경)이면 백업·되돌리기 경로를 확인한 뒤에 앱을 켠다** —
+  켜는 순간 사용자 실데이터에 마이그레이션이 돈다. 실측: success_habit 2026-12-06~18, auto, 21회(세션 5개)에 창 0건. **acceptEdits는 미실측** —
+  screencap 줄은 §5 스타터에 없어 첫 실행에 창이 뜬다. 그때 "다시 묻지 않기"로 정답 패턴을 받아 스타터에 넣는다.
 
 ## 테스트
 

@@ -208,7 +208,8 @@ def build_context(root: Path) -> str:
 
     handover = _items(lines, "인계")
     if handover:
-        out.append(f"★ 인계 {len(handover)}건 — plan.md '인계' 절을 읽을 것(실패한 접근·버린 대안. 다시 밟지 않는다).")
+        out.append(f"★ 인계 {len(handover)}건 — plan.md '인계' 절을 읽을 것(실패한 접근·버린 대안 — "
+                   "적힌 이유가 지금도 맞으면 피하고, 전제가 바뀌었으면 다시 본다).")
 
     waiting = _items(lines, "사용자 실테스트 대기")
     if waiting:
